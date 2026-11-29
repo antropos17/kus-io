@@ -5044,6 +5044,157 @@ test('packs: a buy with no answer unlocks the buttons after buyWait and still pa
   await g.close();
 });
 
+test('store: a window losing focus pauses the run; F11 and Alt+Enter toggle full screen and never start a run', async () => {
+  const g = await open();
+  await g.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await g.page.waitForTimeout(100);
+  const paused = await g.page.evaluate(() => !document.getElementById('pause').classList.contains('hidden'));
+  assert(paused, 'a blurred window must open the pause');
+  await g.close();
+  const m = await open({ play: false, returning: true });
+  const full = () =>
+    m.page.evaluate(() => ({
+      el: !!document.fullscreenElement,
+      pressed: document.querySelector('#fullSeg [aria-pressed="true"]').dataset.v,
+      state: window.__kus.state,
+    }));
+  await m.page.keyboard.press('Alt+Enter');
+  await m.page.waitForTimeout(400);
+  const on = await full();
+  assert(on.el && on.pressed === '1' && on.state !== 'play', `Alt+Enter must go full screen and not start a run: ${JSON.stringify(on)}`);
+  await m.page.keyboard.press('F11');
+  await m.page.waitForTimeout(400);
+  const off = await full();
+  assert(!off.el && off.pressed === '0', `F11 must leave full screen: ${JSON.stringify(off)}`);
+  await m.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await m.page.waitForTimeout(300);
+  await m.page.click('#fullSeg [data-v="1"]');
+  await m.page.waitForTimeout(400);
+  const row = await full();
+  assert(row.el && row.pressed === '1', `«Весь экран» must go full screen: ${JSON.stringify(row)}`);
+  assert(m.errors.length === 0, m.errors.join(' | '));
+  await m.close();
+  const ph = await open({ width: 390, height: 844, touch: true, play: false, returning: true });
+  const shown = await ph.page.evaluate(() => [...document.querySelectorAll('.fsr')].filter((e) => e.offsetParent !== null).length);
+  assert(shown === 0, `the full-screen row must not show on a phone (${shown} visible)`);
+  await ph.close();
+});
+
+test('store: «Сбросить прогресс» asks first, then wipes the progress and keeps the language and settings', async () => {
+  const g = await open({ play: false, returning: true });
+  await g.page.evaluate(() => {
+    const put = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    put('kus.best', '300');
+    put('kus.sugar', '500');
+    put('kus.own', { hat: ['crown'] });
+    put('kus.hat', 'crown');
+    put('kus.album', { c: { Мусс: 1 }, r: [] });
+    put('kus.lang', 'ru');
+    put('kus.set', { lefty: false, bs: 1, gfx: 'low', fps: true, hv: 2 });
+    put('kus.name', 'Сеня');
+    put('kus.tx', ['t1']);
+    put('other.key', 'x');
+  });
+  await g.page.reload();
+  await g.page.waitForTimeout(600);
+  await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await g.page.waitForTimeout(400);
+  await g.page.click('#resetBtn');
+  const asked = await g.page.evaluate(() => ({
+    text: document.getElementById('resetBtn').textContent,
+    note: !document.getElementById('rstNote').classList.contains('hidden'),
+    sugar: localStorage.getItem('kus.sugar'),
+  }));
+  assert(
+    asked.text === 'Нажми ещё раз, чтобы удалить' && asked.note && asked.sugar === '500',
+    `the first press must only ask: ${JSON.stringify(asked)}`,
+  );
+  await g.page.evaluate(() => document.getElementById('resetBtn').click()); // the same double click: ignored
+  await g.page.waitForTimeout(100);
+  assert((await g.page.evaluate(() => localStorage.getItem('kus.wipe'))) === null, 'a press within 0.4 s must not reset');
+  await g.page.waitForTimeout(400);
+  await Promise.all([g.page.waitForEvent('load'), g.page.click('#resetBtn')]);
+  await g.page.waitForTimeout(600);
+  const after = await g.page.evaluate(() => {
+    const o = {};
+    for (const k of [
+      'kus.best',
+      'kus.sugar',
+      'kus.own',
+      'kus.hat',
+      'kus.album',
+      'kus.wipe',
+      'kus.lang',
+      'kus.set',
+      'kus.name',
+      'kus.tx',
+      'other.key',
+    ])
+      o[k] = localStorage.getItem(k);
+    o.first = document.body.classList.contains('first');
+    return o;
+  });
+  for (const k of ['kus.best', 'kus.sugar', 'kus.hat', 'kus.album', 'kus.wipe'])
+    assert(after[k] === null, `${k} must be wiped: ${JSON.stringify(after)}`);
+  assert(!/crown/.test(after['kus.own'] || ''), `bought items must be wiped (boot writes an empty wardrobe): ${after['kus.own']}`);
+  for (const k of ['kus.lang', 'kus.set', 'kus.name', 'kus.tx', 'other.key']) assert(after[k] !== null, `${k} must stay: ${JSON.stringify(after)}`);
+  assert(after.first, 'after a reset the game starts as on the first visit');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('store: «Об игре» in the settings shows the fonts’ OFL texts in both languages', async () => {
+  for (const locale of ['ru-RU', 'en-US']) {
+    const g = await open({ play: false, returning: true, locale });
+    await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+    await g.page.waitForTimeout(300);
+    await g.page.click('#licBtn');
+    const o = await g.page.evaluate(() => ({
+      text: document.getElementById('licText').textContent,
+      shown: document.getElementById('licText').offsetParent !== null,
+      exp: document.getElementById('licBtn').getAttribute('aria-expanded'),
+    }));
+    assert(o.shown && o.exp === 'true', `the licence box must open (${locale})`);
+    assert(
+      /SIL OPEN FONT LICENSE Version 1\.1/.test(o.text) && /Nunito/.test(o.text) && /Rubik Bubbles/.test(o.text),
+      `the OFL text with both fonts (${locale})`,
+    );
+    assert(!/GENERATED/.test(o.text), 'the build note is not part of the licence text');
+    assert(g.errors.length === 0, g.errors.join(' | '));
+    await g.close();
+  }
+});
+
+test('sound: an interrupted context (iOS) resumes on the next tap and on return to the app; a suspended one waits for a tap', async () => {
+  const g = await open({ play: false, returning: true });
+  const o = await g.page.evaluate(() => {
+    const S = window.__kus.Sfx;
+    S.init();
+    const real = S.ac,
+      fake = {
+        state: 'interrupted',
+        n: 0,
+        resume() {
+          this.n++;
+          return Promise.resolve();
+        },
+      };
+    S.ac = fake;
+    S.init();
+    const tap = fake.n;
+    document.dispatchEvent(new Event('visibilitychange'));
+    const back = fake.n;
+    fake.state = 'suspended';
+    document.dispatchEvent(new Event('visibilitychange'));
+    const susp = fake.n;
+    S.ac = real;
+    return { tap, back, susp };
+  });
+  assert(o.tap === 1 && o.back === 2 && o.susp === 2, JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 for (const [name, fn] of tests) {
   if (only && !name.includes(only)) continue;
   const t0 = Date.now();

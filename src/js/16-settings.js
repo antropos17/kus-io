@@ -27,7 +27,7 @@ function applySet() {
 const setBox = $('setBox');
 function setHome(inMenu) {
   // one set of settings: in the menu's section while the menu is up, on the pause card during a run
-  if (inMenu) $('secSetB').appendChild(setBox);
+  if (inMenu) $('secSetB').insertBefore(setBox, $('rstBox'));
   else pauseEl.querySelector('.card').insertBefore(setBox, $('resume'));
 }
 for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === LANG));
@@ -113,6 +113,64 @@ document.addEventListener('visibilitychange', () => {
     openPause();
   }
 }); // switching apps must not get you eaten
+addEventListener('blur', () => openPause()); // nor Alt+Tab or the Steam overlay: a PC window keeps showing, so no visibilitychange
+// full screen on a PC (Steam, Steam Deck): the «Экран» row, F11 and Alt+Enter (14-input); phones and the app keep their own
+const fsOk = PLATFORM !== 'app' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+function setFull(on) {
+  try {
+    const p = on ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function renderFull() {
+  for (const b of $('fullSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === !!document.fullscreenElement));
+}
+if (!fsOk) for (const e of document.querySelectorAll('.fsr')) e.classList.add('hidden');
+$('fullSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) setFull(b.dataset.v === '1');
+});
+document.addEventListener('fullscreenchange', renderFull);
+renderFull();
+// «Сбросить прогресс» in the menu's settings: the first press asks (for 5 s), a second one at least 0.4 s later
+// (not the same double click) marks the saves for 00-reset and reloads
+const rstBtn = $('resetBtn');
+let rstAt = 0,
+  rstTimer = 0;
+function rstDisarm() {
+  rstAt = 0;
+  clearTimeout(rstTimer);
+  rstBtn.textContent = t('set.reset');
+  rstBtn.classList.remove('armed');
+  $('rstNote').classList.add('hidden');
+}
+rstBtn.addEventListener('click', () => {
+  if (!rstAt) {
+    rstAt = performance.now();
+    rstBtn.textContent = t('set.reset2');
+    rstBtn.classList.add('armed');
+    $('rstNote').classList.remove('hidden');
+    rstTimer = setTimeout(rstDisarm, 5000);
+    return;
+  }
+  if (performance.now() - rstAt < 400) return;
+  try {
+    localStorage.setItem('kus.wipe', '1');
+  } catch (e) {}
+  location.reload();
+});
+// «Об игре»: the licence texts are the ones embedded with the fonts (the first comment of the page's style)
+$('licBtn').addEventListener('click', () => {
+  const box = $('licText'),
+    show = box.classList.contains('hidden');
+  if (show && !box.textContent) {
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).find((s) => s.indexOf('SIL OPEN FONT LICENSE') >= 0) || '',
+      m = css.match(/\/\*([\s\S]*?)\*\//);
+    box.textContent = m ? m[1].replace(/^[^\n]*\n/, '').trim() : '';
+  }
+  box.classList.toggle('hidden', !show);
+  $('licBtn').setAttribute('aria-expanded', String(show));
+});
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
 // this page's own address on the web unless it is opened from disk or inside a preview
 function shareBase() {

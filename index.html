@@ -508,7 +508,7 @@ h2.dead{margin:0;font:900 clamp(32px,6vw,42px)/1.05 var(--font);letter-spacing:-
 .pk{margin:12px 0 0}
 .pl{display:block;font:800 13px/1.2 var(--font);color:#7a5a49;margin:0 0 6px}
 .pr{display:flex;flex-wrap:wrap;gap:8px}
-.go{position:sticky;bottom:0;z-index:1;margin-top:8px;padding:12px 0 8px;background:linear-gradient(rgba(255,241,220,0),var(--cream) 12px)} /* the button stays in reach however long the menu gets */
+.go{position:sticky;bottom:0;z-index:1;margin-top:8px;padding:12px 0 8px;background:linear-gradient(rgba(255,241,220,0),var(--cream) 12px);box-shadow:0 22px 0 var(--cream)} /* the button stays in reach however long the menu gets; the shadow fills the card's bottom padding under it, so no section shows through (a shadow adds no scroll) */
 .go::before{content:'';position:absolute;left:-6px;right:-6px;bottom:100%;height:56px;background:linear-gradient(rgba(255,241,220,0),var(--cream) 70%);pointer-events:none;opacity:0;transition:opacity .15s} /* while the block covers a row, fade that row out instead of slicing it */
 .go.stuck{background:var(--cream);box-shadow:-6px 0 0 var(--cream),6px 0 0 var(--cream)}
 .go.stuck::before{opacity:1}
@@ -538,6 +538,12 @@ body:not(.first) #menu .tag{display:none} /* the one line about the game is for 
 #menu #langSeg{margin-bottom:12px} /* the shared settings below start with a first-child heading (2px): keep the usual 12px after the language row */
 #fpsSeg{margin:8px 0 0}
 body:not(.touch) .tch{display:none} /* thumb-button settings mean nothing with a mouse (menu and pause) */
+body.touch .fsr{display:none} /* full screen is a PC setting (Steam); phones keep the browser's own */
+#resetBtn{margin-top:14px}
+.sb .help.about{margin:0}
+#resetBtn.armed{border-color:var(--berry);color:var(--berry)}
+.rst{margin:8px 2px 0;font:700 13px/1.35 var(--font);color:#7a5a49}
+.lic{max-height:240px;overflow:auto;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fbf3ea;color:#6f4f3f;font:600 11px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 body:not(.touch) #gfxSeg{margin-bottom:0}
 body:not(.touch) .tch+.grp{margin-top:2px}
 body.first .secs{margin-top:12px}
@@ -788,6 +794,18 @@ document.getElementById('nojs').style.display = 'none';
       <section class="sec later" id="secSet"><button class="sh" type="button" aria-expanded="false" aria-controls="secSetB"><span class="sk" data-t="sec.set">Настройки</span><span class="sv" id="sumSet"></span></button><div class="sb" id="secSetB"><!-- the language row stays here, never on the pause card: switching reloads the page -->
     <div class="grp lng" data-t="set.lang">Язык</div>
     <div class="seg2 lng" id="langSeg"><button type="button" data-v="ru" lang="ru">Русский</button><button type="button" data-v="en" lang="en">English</button></div>
+    <div id="rstBox"><!-- menu only, after the shared settings (setHome puts them above it) -->
+    <button id="resetBtn" class="btn2" type="button" data-t="set.reset">Сбросить прогресс</button>
+    <p id="rstNote" class="rst hidden" data-t="set.resetNote">Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.</p>
+    </div>
+    <div class="grp" data-t="sec.about">Об игре</div>
+    <ul class="help about">
+      <li><span data-th="about.game"><b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT</span></li>
+      <li><span data-th="about.fonts"><b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1</span></li>
+      <li><span data-th="about.sfx"><b>Звуки</b> сделаны в earshot (MIT)</span></li>
+    </ul>
+    <button id="licBtn" class="btn2" type="button" aria-expanded="false" aria-controls="licText" data-t="about.lic">Тексты лицензий</button>
+    <pre id="licText" class="lic hidden" tabindex="0"></pre>
       </div></section>
       <section class="sec later" id="secHelp"><button class="sh" type="button" aria-expanded="false" aria-controls="secHelpB"><span class="sk" data-t="sec.help">Как играть</span><span class="sv" data-t="help.sub">управление и советы</span></button><div class="sb" id="secHelpB">
     <ul class="help">
@@ -888,6 +906,8 @@ document.getElementById('nojs').style.display = 'none';
     <div class="grp" data-t="set.gfx">Графика</div>
     <div class="seg3" id="gfxSeg"><button type="button" data-v="auto" data-t="set.auto">Авто</button><button type="button" data-v="low" data-t="set.low">Лёгкая</button><button type="button" data-v="high" data-t="set.high">Полная</button></div>
     <div class="seg2" id="fpsSeg" role="group" aria-label="Счётчик кадров" data-ta="set.fps"><button type="button" data-v="0" data-t="set.fps0">Без счётчика кадров</button><button type="button" data-v="1" data-t="set.fps1">Показывать FPS</button></div>
+    <div class="grp fsr" data-t="set.screen">Экран</div>
+    <div class="seg2 fsr" id="fullSeg"><button type="button" data-v="0" data-t="set.win">В окне</button><button type="button" data-v="1" data-t="set.full">Весь экран</button></div>
     </div>
     <button id="resume" class="btn" type="button" data-t="btn.resume">Продолжить</button>
     <button id="pAdmin" class="btn2" type="button" data-t="adm.title">Админ-панель</button>
@@ -898,6 +918,21 @@ document.getElementById('nojs').style.display = 'none';
 <script>
 {
 'use strict';
+// ---------- «Сбросить прогресс» ----------
+// The button (16-settings) only leaves the mark kus.wipe and reloads; the wipe runs here, before any file reads a save,
+// so whatever the old page wrote while unloading (missions on visibilitychange, for example) is wiped too.
+// Kept: the language, settings, name, flavour, mode, difficulty, the folded table and the shop's records
+// (purchases already credited, ads watched today).
+const KEEP_SAVES = ['kus.lang', 'kus.set', 'kus.name', 'kus.color', 'kus.mode', 'kus.diff', 'kus.lbmin', 'kus.cheat', 'kus.tx', 'kus.ads'];
+try {
+  if (localStorage.getItem('kus.wipe')) {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf('kus.') === 0 && KEEP_SAVES.indexOf(k) < 0) localStorage.removeItem(k);
+    }
+  }
+} catch (e) {}
+
 // ---------- helpers ----------
 const TAU = Math.PI * 2;
 const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
@@ -978,6 +1013,14 @@ const STR = {
   'sec.set': ['Настройки', 'Settings'],
   'sec.help': ['Как играть', 'How to play'],
   'help.sub': ['управление и советы', 'controls and tips'],
+  'sec.about': ['Об игре', 'About'],
+  'about.game': ['<b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT', '<b>KUS.io</b> © 2026 Antropos7, game code under the MIT licence'],
+  'about.fonts': [
+    '<b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1',
+    '<b>Fonts</b> Nunito and Rubik Bubbles: SIL Open Font License 1.1',
+  ],
+  'about.sfx': ['<b>Звуки</b> сделаны в earshot (MIT)', '<b>Sounds</b> made with earshot (MIT)'],
+  'about.lic': ['Тексты лицензий', 'Licence texts'],
   'help.mouse': ['<b>Мышь</b>: куда смотрит пасть', '<b>Mouse</b>: where the mouth looks'],
   'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Kusь!”</b>: a dash with a stronger bite'],
   'help.shift': [
@@ -1043,6 +1086,15 @@ const STR = {
   'set.fps': ['Счётчик кадров', 'Frame counter'],
   'set.fps0': ['Без счётчика кадров', 'No frame counter'],
   'set.fps1': ['Показывать FPS', 'Show FPS'],
+  'set.screen': ['Экран', 'Screen'],
+  'set.win': ['В окне', 'Windowed'],
+  'set.full': ['Весь экран', 'Full screen'],
+  'set.reset': ['Сбросить прогресс', 'Reset progress'],
+  'set.reset2': ['Нажми ещё раз, чтобы удалить', 'Press again to delete'],
+  'set.resetNote': [
+    'Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.',
+    'Sugar, wardrobe, album, missions and records will be deleted. Language and settings stay.',
+  ],
   'pause.menu': ['Выйти в меню', 'Quit to menu'],
   // the menu, missions, admin panel and candy of the day built in JS
   'a.mute': ['Выключить звук', 'Mute'],
@@ -2698,7 +2750,8 @@ const Sfx = {
   decodeMs: -1,
   init() {
     if (this.ac) {
-      if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+      // iOS leaves the context 'interrupted' after a call, Siri or an alarm: a tap brings it back like a suspended one
+      if (this.ac.state === 'suspended' || this.ac.state === 'interrupted') this.ac.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -3023,6 +3076,10 @@ const Sfx = {
     this.hiss(t, 5200, 2600, 0.7, 0.12 + 0.03 * k, 0.03, 'highpass', to);
   },
 };
+// back in the app after an interruption: iOS may let it resume without a tap (a suspended context stays as the ad left it)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Sfx.ac && Sfx.ac.state === 'interrupted') Sfx.ac.resume().catch(() => {});
+});
 
 // ---------- soft body ----------
 function woundProfile(u, w) {
@@ -10458,6 +10515,14 @@ dashEl.addEventListener('click', (e) => {
 }); // keyboard activation
 addEventListener('keydown', (e) => {
   Sfx.init();
+  if (e.key === 'F11' || (e.key === 'Enter' && e.altKey)) {
+    // full screen (16-settings), never a start or a bite
+    if (fsOk) {
+      e.preventDefault();
+      setFull(!document.fullscreenElement);
+    }
+    return;
+  }
   if (albumOpen()) {
     if (e.key === 'Escape') closeAlbum();
     return;
@@ -11186,7 +11251,7 @@ function applySet() {
 const setBox = $('setBox');
 function setHome(inMenu) {
   // one set of settings: in the menu's section while the menu is up, on the pause card during a run
-  if (inMenu) $('secSetB').appendChild(setBox);
+  if (inMenu) $('secSetB').insertBefore(setBox, $('rstBox'));
   else pauseEl.querySelector('.card').insertBefore(setBox, $('resume'));
 }
 for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === LANG));
@@ -11272,6 +11337,64 @@ document.addEventListener('visibilitychange', () => {
     openPause();
   }
 }); // switching apps must not get you eaten
+addEventListener('blur', () => openPause()); // nor Alt+Tab or the Steam overlay: a PC window keeps showing, so no visibilitychange
+// full screen on a PC (Steam, Steam Deck): the «Экран» row, F11 and Alt+Enter (14-input); phones and the app keep their own
+const fsOk = PLATFORM !== 'app' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+function setFull(on) {
+  try {
+    const p = on ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function renderFull() {
+  for (const b of $('fullSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === !!document.fullscreenElement));
+}
+if (!fsOk) for (const e of document.querySelectorAll('.fsr')) e.classList.add('hidden');
+$('fullSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) setFull(b.dataset.v === '1');
+});
+document.addEventListener('fullscreenchange', renderFull);
+renderFull();
+// «Сбросить прогресс» in the menu's settings: the first press asks (for 5 s), a second one at least 0.4 s later
+// (not the same double click) marks the saves for 00-reset and reloads
+const rstBtn = $('resetBtn');
+let rstAt = 0,
+  rstTimer = 0;
+function rstDisarm() {
+  rstAt = 0;
+  clearTimeout(rstTimer);
+  rstBtn.textContent = t('set.reset');
+  rstBtn.classList.remove('armed');
+  $('rstNote').classList.add('hidden');
+}
+rstBtn.addEventListener('click', () => {
+  if (!rstAt) {
+    rstAt = performance.now();
+    rstBtn.textContent = t('set.reset2');
+    rstBtn.classList.add('armed');
+    $('rstNote').classList.remove('hidden');
+    rstTimer = setTimeout(rstDisarm, 5000);
+    return;
+  }
+  if (performance.now() - rstAt < 400) return;
+  try {
+    localStorage.setItem('kus.wipe', '1');
+  } catch (e) {}
+  location.reload();
+});
+// «Об игре»: the licence texts are the ones embedded with the fonts (the first comment of the page's style)
+$('licBtn').addEventListener('click', () => {
+  const box = $('licText'),
+    show = box.classList.contains('hidden');
+  if (show && !box.textContent) {
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).find((s) => s.indexOf('SIL OPEN FONT LICENSE') >= 0) || '',
+      m = css.match(/\/\*([\s\S]*?)\*\//);
+    box.textContent = m ? m[1].replace(/^[^\n]*\n/, '').trim() : '';
+  }
+  box.classList.toggle('hidden', !show);
+  $('licBtn').setAttribute('aria-expanded', String(show));
+});
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
 // this page's own address on the web unless it is opened from disk or inside a preview
 function shareBase() {
