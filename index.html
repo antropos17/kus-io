@@ -923,7 +923,7 @@ document.getElementById('nojs').style.display = 'none';
 // so whatever the old page wrote while unloading (missions on visibilitychange, for example) is wiped too.
 // Kept: the language, settings, name, flavour, mode, difficulty, the folded table and the shop's records
 // (purchases already credited, ads watched today).
-const KEEP_SAVES = ['kus.lang', 'kus.set', 'kus.name', 'kus.color', 'kus.mode', 'kus.diff', 'kus.lbmin', 'kus.cheat', 'kus.tx', 'kus.ads'];
+const KEEP_SAVES = ['kus.lang', 'kus.set', 'kus.name', 'kus.color', 'kus.mode', 'kus.diff', 'kus.lbmin', 'kus.cheat', 'kus.tx', 'kus.ads', 'kus.live'];
 try {
   if (localStorage.getItem('kus.wipe')) {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -932,6 +932,74 @@ try {
     }
   }
 } catch (e) {}
+
+// ---------- the app's copy of the saves (Capacitor Preferences) ----------
+// A phone may clear the WebView's localStorage when space runs low. In the app every kus.* key is also kept in one
+// Preferences entry, kus.save, written half a second after a change and when the app goes to the background. A boot
+// that finds localStorage without kus.live (cleared by the system) and a copy that has it puts the copy back and
+// reloads; any other boot marks localStorage with kus.live and writes the copy from it (an update from a build without
+// this layer moves its saves over that way). On the web nothing here runs.
+const SAVE_PREF = (() => {
+  try {
+    const c = window.Capacitor;
+    return (c && c.isNativePlatform && c.isNativePlatform() === true && c.Plugins && c.Plugins.Preferences) || null;
+  } catch (e) {
+    return null;
+  }
+})();
+if (SAVE_PREF) {
+  const set = Storage.prototype.setItem,
+    del = Storage.prototype.removeItem,
+    mine = (k) => String(k).indexOf('kus.') === 0;
+  let ready = false,
+    timer = 0;
+  const keys = () => {
+    const out = [];
+    for (let i = 0; i < localStorage.length; i++) if (mine(localStorage.key(i))) out.push(localStorage.key(i));
+    return out;
+  };
+  const flush = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!ready) return;
+    try {
+      if (!localStorage.getItem('kus.live')) return; // cleared under the running page: keep the copy for the next boot
+      const o = {};
+      for (const k of keys()) o[k] = localStorage.getItem(k);
+      SAVE_PREF.set({ key: 'kus.save', value: JSON.stringify(o) }).catch(() => {});
+    } catch (e) {}
+  };
+  const later = function (k) {
+    if (this === localStorage && mine(k) && ready && !timer) timer = setTimeout(flush, 500);
+  };
+  Storage.prototype.setItem = function (k, v) {
+    set.call(this, k, v);
+    later.call(this, k);
+  };
+  Storage.prototype.removeItem = function (k) {
+    del.call(this, k);
+    later.call(this, k);
+  };
+  document.addEventListener('visibilitychange', () => document.hidden && flush());
+  addEventListener('pagehide', flush);
+  SAVE_PREF.get({ key: 'kus.save' })
+    .then((r) => {
+      let copy = null;
+      try {
+        copy = JSON.parse((r && r.value) || 'null');
+      } catch (e) {}
+      if (!localStorage.getItem('kus.live') && copy && copy['kus.live']) {
+        for (const k of keys()) del.call(localStorage, k); // what this boot wrote over the empty storage
+        for (const k in copy) if (mine(k)) set.call(localStorage, k, String(copy[k]));
+        if (localStorage.getItem('kus.live')) return location.reload();
+        return; // the storage does not keep what it is given: the copy stays as it is
+      }
+      set.call(localStorage, 'kus.live', '1');
+      ready = true;
+      flush();
+    })
+    .catch(() => {});
+}
 
 // ---------- helpers ----------
 const TAU = Math.PI * 2;
@@ -11453,6 +11521,21 @@ function shareWin() {
     box.classList.remove('hidden');
   }
 }
+
+// ---------- the phone app's system: Android «Назад» and the share sheet (Capacitor plugins App and Share) ----------
+// «Назад» does what the gamepad's B and Esc do: a window closes (the pause resumes the run), a run pauses, the end card
+// goes to the menu, and the menu leaves the app. Android's WebView has no navigator.share: the Share plugin stands in.
+const CAP = PLATFORM === 'app' ? window.Capacitor.Plugins || {} : {};
+function sysBack() {
+  const root = padRoot();
+  if (root && root.id === 'menu') return CAP.App.exitApp();
+  if (root && root.id === 'over') return toMenu();
+  if (root && root.id === 'adm') return closeAdmin();
+  if (root) return padBack(root);
+  if (state === 'play') openPause();
+}
+if (CAP.App) CAP.App.addListener('backButton', sysBack);
+if (CAP.Share && !navigator.share) navigator.share = (d) => CAP.Share.share({ title: d.title, text: d.text, url: d.url, dialogTitle: d.title });
 
 // ---------- trophy: the live glaze frame on the win card ----------
 // A canvas over #over .card, 24 px wider on each side. The card is DOM and its CSS mask (.card.trophy) bites the top-right

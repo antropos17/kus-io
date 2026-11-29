@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.antropos17.kus",
+  "appName": "KUS.io",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#140b08"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

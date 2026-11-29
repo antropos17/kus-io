@@ -3,7 +3,7 @@
 // so whatever the old page wrote while unloading (missions on visibilitychange, for example) is wiped too.
 // Kept: the language, settings, name, flavour, mode, difficulty, the folded table and the shop's records
 // (purchases already credited, ads watched today).
-const KEEP_SAVES = ['kus.lang', 'kus.set', 'kus.name', 'kus.color', 'kus.mode', 'kus.diff', 'kus.lbmin', 'kus.cheat', 'kus.tx', 'kus.ads'];
+const KEEP_SAVES = ['kus.lang', 'kus.set', 'kus.name', 'kus.color', 'kus.mode', 'kus.diff', 'kus.lbmin', 'kus.cheat', 'kus.tx', 'kus.ads', 'kus.live'];
 try {
   if (localStorage.getItem('kus.wipe')) {
     for (let i = localStorage.length - 1; i >= 0; i--) {

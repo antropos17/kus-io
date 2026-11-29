@@ -6,6 +6,8 @@
 //   splash.png           2732, no alpha     the splash screen, one for both languages (no text)
 //   play-512.png         512, no alpha      the Google Play listing icon
 //   kus.ico              16…256             Windows: the desktop build's window, taskbar and Steam client icon
+// and the Android app's own files in android/app/src/main/res/: the launcher icons (legacy and the adaptive front layer
+// for every density), the adaptive back colour, and the splash for both orientations.
 // Uses the installed Chrome (CHROME=/path overrides it).
 import { chromium } from 'playwright-core';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -32,26 +34,29 @@ await page.evaluate(() => window.__kus.pause(true)); // the game loop is not nee
 
 // Draw in the page and bring the RGBA back. fill: a colour under everything; icon: drawIcon's side, options and the
 // offset of its box on the canvas.
-async function draw(size, { fill = '', icon = 0, opt = {}, at = 0 } = {}) {
+// h makes it a rectangle, with the icon in its middle.
+async function draw(size, { fill = '', icon = 0, opt = {}, at = 0, h = 0 } = {}) {
   const b64 = await page.evaluate(
-    ({ size, fill, icon, opt, at }) => {
+    ({ size, fill, icon, opt, at, h }) => {
       const c = document.createElement('canvas');
-      c.width = c.height = size;
+      c.width = size;
+      c.height = h || size;
       const g = c.getContext('2d');
       if (fill) {
         g.fillStyle = fill;
-        g.fillRect(0, 0, size, size);
+        g.fillRect(0, 0, c.width, c.height);
       }
       if (icon) {
-        g.translate(at, at);
+        if (h) g.translate((size - icon) / 2, (h - icon) / 2);
+        else g.translate(at, at);
         window.__kus.drawIcon(g, icon, opt);
       }
-      const d = g.getImageData(0, 0, size, size).data;
+      const d = g.getImageData(0, 0, c.width, c.height).data;
       let s = '';
       for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode.apply(null, d.subarray(i, i + 32768));
       return btoa(s);
     },
-    { size, fill, icon, opt, at },
+    { size, fill, icon, opt, at, h },
   );
   return Buffer.from(b64, 'base64');
 }
@@ -87,6 +92,48 @@ for (const n of sizes) images.push({ size: n, png: truePng(await draw(n, { icon:
 const file = ico(images);
 write('kus.ico', file);
 console.log(`store/kus.ico ${sizes.join(', ')}, ${Math.round(file.length / 1024)} KB`);
+
+// Android: the files Capacitor's template put in res/, drawn anew at the same names and sizes
+const res = join(root, 'android/app/src/main/res');
+function saveRes(name, png, w, h, alpha) {
+  if (png.readUInt32BE(16) !== w || png.readUInt32BE(20) !== h || png[25] !== (alpha ? 6 : 2)) throw new Error(`${name}: wrong size or colour type`);
+  if (errors.length) throw new Error(`page errors, ${name} not written: ${errors.join(' | ')}`);
+  mkdirSync(dirname(join(res, name)), { recursive: true });
+  writeFileSync(join(res, name), png);
+}
+const DPI = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [d, k] of Object.entries(DPI)) {
+  const n = 48 * k,
+    f = 108 * k,
+    legacy = truePng(await draw(n, { icon: n }), n, n);
+  saveRes(`mipmap-${d}/ic_launcher.png`, legacy, n, n, true);
+  saveRes(`mipmap-${d}/ic_launcher_round.png`, legacy, n, n, true);
+  saveRes(`mipmap-${d}/ic_launcher_foreground.png`, truePng(await draw(f, { icon: f, opt: { bg: false, k: FG_K } }), f, f), f, f, true);
+}
+const splash = async (name, w, h) => {
+  const icon = Math.round(Math.min(w, h) * 0.375);
+  saveRes(name, truePng(await draw(w, { h, fill: GROUND, icon, opt: { bg: false } }), w, h, false), w, h, false);
+};
+await splash('drawable/splash.png', 480, 320);
+for (const [d, w, h] of [
+  ['mdpi', 320, 480],
+  ['hdpi', 480, 800],
+  ['xhdpi', 720, 1280],
+  ['xxhdpi', 960, 1600],
+  ['xxxhdpi', 1280, 1920],
+]) {
+  await splash(`drawable-port-${d}/splash.png`, w, h);
+  await splash(`drawable-land-${d}/splash.png`, h, w);
+}
+writeFileSync(
+  join(res, 'values/ic_launcher_background.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">${BACK}</color>
+</resources>
+`,
+);
+console.log('android/app/src/main/res: launcher icons, adaptive layers and splashes');
 
 await browser.close();
 process.exit(0); // the Chrome pipe can keep node waiting after close

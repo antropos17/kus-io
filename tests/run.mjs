@@ -5195,6 +5195,111 @@ test('sound: an interrupted context (iOS) resumes on the next tap and on return 
   await g.close();
 });
 
+// a phone app with the Preferences, App and Share plugins. Preferences live in sessionStorage, so they outlast a
+// cleared localStorage and a reload; __plug.back is the backButton listener the game gave App
+const PLUGFAKE = `window.__plug = { exit: 0, back: null, shared: [] };
+window.Capacitor = { isNativePlatform: () => true, Plugins: {
+  Preferences: {
+    get: (o) => Promise.resolve({ value: sessionStorage.getItem('pref.' + o.key) }),
+    set: (o) => (sessionStorage.setItem('pref.' + o.key, o.value), Promise.resolve()),
+  },
+  App: { addListener: (ev, cb) => { if (ev === 'backButton') __plug.back = cb; return Promise.resolve({ remove() {} }); }, exitApp: () => { __plug.exit++; } },
+  Share: { share: (d) => (__plug.shared.push(d), Promise.resolve({})) },
+} };`;
+const copyOf = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('pref.kus.save') || 'null'));
+
+test('saves: in the app every kus.* change reaches the Preferences copy, and a cleared localStorage comes back from it', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true });
+  await g.page.evaluate(() => {
+    localStorage.setItem('kus.sugar', '1234');
+    localStorage.setItem('other.key', 'x');
+  });
+  await g.page.waitForTimeout(800);
+  const c1 = await copyOf(g.page);
+  assert(c1 && c1['kus.sugar'] === '1234' && c1['kus.live'] === '1' && !('other.key' in c1), `the copy: ${JSON.stringify(c1)}`);
+  await g.page.evaluate(() => localStorage.removeItem('kus.best'));
+  await g.page.waitForTimeout(800);
+  const c2 = await copyOf(g.page);
+  assert(!('kus.best' in c2) && c2['kus.sugar'] === '1234', `a removed key leaves the copy: ${JSON.stringify(c2)}`);
+  await g.page.evaluate(() => localStorage.clear()); // what the system does when space runs low
+  await g.page.reload();
+  await g.page.waitForTimeout(1500);
+  const o = await g.page.evaluate(() => ({
+    ls: localStorage.getItem('kus.sugar'),
+    live: localStorage.getItem('kus.live'),
+    sugar: window.__kus.sugar,
+  }));
+  assert(o.ls === '1234' && o.live === '1' && o.sugar === 1234, `after the wipe: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: «Сбросить прогресс» in the app empties the copy too, so the progress does not come back', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true });
+  await g.page.evaluate(() => localStorage.setItem('kus.sugar', '500'));
+  await g.page.waitForTimeout(800);
+  assert((await copyOf(g.page))['kus.sugar'] === '500', 'the copy has the sugar');
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(500);
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(1500);
+  const c = await copyOf(g.page),
+    o = await g.page.evaluate(() => ({ ls: localStorage.getItem('kus.sugar'), live: localStorage.getItem('kus.live'), sugar: window.__kus.sugar }));
+  assert(c && !('kus.sugar' in c) && c['kus.live'] === '1', `the copy after the reset: ${JSON.stringify(c)}`);
+  assert(o.ls === null && o.live === '1' && o.sugar === 0, `the storage after the reset: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: the web keeps no copy and no kus.live, even with a Capacitor object around', async () => {
+  const g = await open({ init: PLUGFAKE.replace('isNativePlatform: () => true', 'isNativePlatform: () => false'), play: false, returning: true });
+  await g.page.evaluate(() => localStorage.setItem('kus.sugar', '77'));
+  await g.page.waitForTimeout(800);
+  const o = await g.page.evaluate(() => ({
+    copy: sessionStorage.getItem('pref.kus.save'),
+    live: localStorage.getItem('kus.live'),
+    back: !!__plug.back,
+    P: window.__kus.PLATFORM,
+  }));
+  assert(o.P === 'web' && o.copy === null && o.live === null && !o.back, `web: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: Android «Назад» pauses and resumes a run, answers «Продолжить» with «Нет», leaves the end card, closes a window, and the menu exits', async () => {
+  const g = await open({ init: PLUGFAKE });
+  const o = await g.page.evaluate(`(() => { ${QUIET} ${DIE}
+    k.pause(false);
+    const out = { has: typeof __plug.back === 'function' };
+    __plug.back(); out.paused = shown('pause');
+    __plug.back(); out.resumed = !shown('pause') && k.state === 'play';
+    dieNow(); out.cont = until('cont');
+    __plug.back(); out.over = until('over'); out.contGone = !shown('cont');
+    __plug.back(); out.menu = k.state === 'menu' && shown('menu') && !shown('over');
+    k.openAlbum(); __plug.back(); out.album = !shown('album') && __plug.exit === 0;
+    __plug.back(); out.exit = __plug.exit;
+    return out; })()`);
+  assert(o.has && o.paused && o.resumed, `in the run: ${JSON.stringify(o)}`);
+  assert(o.cont && o.over && o.contGone && o.menu, `after the death: ${JSON.stringify(o)}`);
+  assert(o.album && o.exit === 1, `in the menu: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: without navigator.share (Android WebView) the Share plugin opens the share sheet; the web gets no stand-in', async () => {
+  const noShare = 'delete Navigator.prototype.share;';
+  const g = await open({ init: noShare + PLUGFAKE, play: false });
+  const o = await g.page.evaluate(async () => {
+    await navigator.share({ title: 'T', text: 'x', url: 'https://u/' });
+    return __plug.shared;
+  });
+  assert(o.length === 1 && o[0].text === 'x' && o[0].url === 'https://u/' && o[0].title === 'T', `shared: ${JSON.stringify(o)}`);
+  await g.close();
+  const w = await open({ init: noShare, play: false });
+  assert((await w.page.evaluate(() => typeof navigator.share)) === 'undefined', 'the web got a navigator.share');
+  await w.close();
+});
+
 for (const [name, fn] of tests) {
   if (only && !name.includes(only)) continue;
   const t0 = Date.now();
