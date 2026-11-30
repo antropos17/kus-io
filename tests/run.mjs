@@ -2958,7 +2958,7 @@ test('sakuga bite: the hit grows with the streak, juice, stains from ×2, fallin
   const r = await g.page.evaluate(`(() => { ${QUIET} ${SAK} const out = {};
     out.b1 = bite(1); idle(60); out.splat1 = k.splats.length;
     out.b2 = bite(2); idle(50); out.splat2 = k.splats.length;
-    out.b3 = bite(3); out.darkGap = V.darkCd - V.darkUntil;
+    out.b3 = bite(3); out.darkGap = k.darkCd - V.darkUntil;
     // crumbs fly: right after a bite some are in the air, and one at the player's mouth is not eaten until it lies
     bite(1); const air = k.food.filter((f) => f.kind && f.h > 0); out.air = air.length;
     const up = air.find((f) => f.vh > 60); // still rising: it cannot land within the frame

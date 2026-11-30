@@ -152,7 +152,7 @@ function drawBlob(b) {
     path = b.path,
     z = cam.z,
     sw = b.swell > 0.002, // a streak bite swells the drawing (body, face, hat) for a moment; physics keeps its size
-    dark = b.darkUntil > time; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
+    dark = b.darkUntil > time && !paused; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
   if (sw) {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -652,7 +652,7 @@ function render() {
   for (const b of vis) if (b._food && b._g && b._gf === frameNo) drawMouthFront(b, b._g);
   for (const b of vis) if (b.tongue) drawTongue(b);
   for (const b of blobs) if (b.tongue && !vis.includes(b)) drawTongue(b);
-  if (airCrumbs) drawAirCrumbs(x0, y0, x1, y1);
+  if (airCrumbs.length) drawAirCrumbs(x0, y0, x1, y1);
   for (const p of parts) {
     const e = p.t / p.T;
     if (p.fx) {

@@ -3043,6 +3043,8 @@ class Blob {
     this.name = o.name;
     this.acc = o.acc || o.name;
     this.isPlayer = !!o.isPlayer;
+    this.darkUntil = 0; // the sakuga bite (08-bite-fx): the dark blink, the red star's cooldown
+    this.starAt = 0;
     this.pal = o.pal;
     this.mass = o.mass;
     this.x = o.x;
@@ -3215,6 +3217,7 @@ class Blob {
       seed: rand(1000),
       teeth: span >= 9 ? Math.min(7, Math.floor(span / 3)) : 0,
       pores: [],
+      wetT: 0, // a fresh bite glistens until then (08-bite-fx)
     };
     for (let i = 0, n = 3 + randi(4); i < n; i++) wnd.pores.push({ u: rand(-0.75, 0.75), v: rand(0.15, 0.85), s: rand(0.5, 1.2) });
     this.wounds.push(wnd);
@@ -4369,7 +4372,8 @@ const FX_STAR = 1,
   FX_SUGAR = 8;
 const splats = []; // filling stains on the tray, oldest first
 const CRUMB_SHAPE = [1, 0.78, 1.05, 0.7, 0.95]; // one torn outline shared by every crumb, turned by its own angle
-let airCrumbs = 0; // crumbs in the air this frame: drawn over the bodies
+const airCrumbs = []; // crumbs in the air this frame (refilled by updateFood): drawn over the bodies
+let darkCd = 0; // one cooldown for the dark blink across all victims: fewer than 3 flashes a second on screen
 const juice = (p) => hsl(p.h, Math.min(100, p.s + 5), Math.min(78, p.l + 4));
 const creamOf = (p) => hsl(p.fl[0], Math.round(p.fl[1] * 0.5), 93);
 
@@ -4475,9 +4479,9 @@ function sakugaBite(B, bx, by, out, chunkR, combo, big, hg, wnd) {
           });
         }
     }
-    if (combo >= 3 && time >= (B.darkCd || 0)) {
+    if (combo >= 3 && time >= darkCd) {
       B.darkUntil = time + BFX.darkT; // the victim's body goes dark for a blink; the world keeps moving
-      B.darkCd = time + BFX.darkCd; // fewer than 3 blinks a second: the photosensitive limit
+      darkCd = time + BFX.darkCd; // fewer than 3 blinks a second on the whole screen: the photosensitive limit
     }
   }
   biteCrystals(bx, by, out, lod === 2 ? 4 : 5 + Math.min(combo, 5), chunkR, false);
@@ -4523,7 +4527,7 @@ function sakugaBite(B, bx, by, out, chunkR, combo, big, hg, wnd) {
 }
 // a bot (or the boss) bites the player: where it landed, in red, and the player's own filling, no stains
 function hurtFx(B, bx, by, out, chunkR, wnd) {
-  if (!calm && time >= (B.starAt || 0)) {
+  if (!calm && time >= B.starAt) {
     biteStar(bx, by, chunkR * 1.3, '#ff2d55', '#ffd0da', '#ffffff');
     B.starAt = time + BFX.starCd;
   }
@@ -4641,15 +4645,19 @@ function drawCrumb(f, y) {
 function hopShadow(x, y, r, h) {
   const lift = Math.min(1, h / 160),
     s = r * (1 - lift * 0.4);
-  ctx.fillStyle = `rgba(10,4,2,${(0.32 * (1 - lift)).toFixed(3)})`;
+  const ga = ctx.globalAlpha; // a fixed colour faded by alpha: no new string per shadow per frame
+  ctx.globalAlpha = ga * 0.32 * (1 - lift);
+  ctx.fillStyle = '#0a0402';
   ctx.beginPath();
   ctx.ellipse(x + 1.5, y + 2, s * 1.05, s * 0.6, 0, 0, TAU);
   ctx.fill();
+  ctx.globalAlpha = ga;
 }
 function drawAirCrumbs(x0, y0, x1, y1) {
-  for (const f of food) {
-    if (!f.kind || !(f.h > 0) || f.x < x0 - 12 || f.x > x1 + 12 || f.y < y0 - 40 || f.y > y1 + 12) continue;
-    drawCrumb(f, f.y - f.h);
+  for (const f of airCrumbs) {
+    const y = f.y - f.h; // culled where it is drawn, lifted over its shadow
+    if (f.x < x0 - 12 || f.x > x1 + 12 || y < y0 - 12 || y > y1 + 12) continue;
+    drawCrumb(f, y);
   }
 }
 // under the bodies: shadows of what flies and the sugar that has landed
@@ -4943,7 +4951,7 @@ function fillFoodGrid() {
 }
 function updateFood(dt) {
   fillFoodGrid();
-  airCrumbs = 0;
+  airCrumbs.length = 0;
   for (let i = food.length - 1; i >= 0; i--) {
     const f = food[i];
     if (f.kind) {
@@ -4951,7 +4959,7 @@ function updateFood(dt) {
       f.delay -= dt;
       if (f.h > 0) {
         hopStep(f, dt);
-        if (f.h > 0) airCrumbs++;
+        if (f.h > 0) airCrumbs.push(f);
       }
       if (f.vx || f.vy) {
         f.x = clamp(f.x + f.vx * dt, 4, WORLD - 4);
@@ -8828,13 +8836,15 @@ function drawWounds(b) {
     ctx.fill();
     if (w.wetT > time) {
       // a fresh bite glistens for a moment along the inner edge of the filling (08-bite-fx)
-      const wa = (((w.wetT - time) / BFX.wetT) * 0.85 * al).toFixed(3);
-      ctx.strokeStyle = `rgba(255,255,255,${wa})`;
+      const ga = ctx.globalAlpha; // a fixed colour faded by alpha: no new string per wound per frame
+      ctx.globalAlpha = ga * ((w.wetT - time) / BFX.wetT) * 0.85 * al;
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(1.5 / cam.z, R * 0.022);
       ctx.lineCap = 'round';
       ctx.beginPath();
       for (let i = 1; i < n; i++) i > 1 ? ctx.lineTo(In[i * 2], In[i * 2 + 1]) : ctx.moveTo(In[i * 2], In[i * 2 + 1]);
       ctx.stroke();
+      ctx.globalAlpha = ga;
     }
     ctx.fillStyle = pore(pal, 0.55 * al);
     ctx.beginPath();
@@ -10024,7 +10034,7 @@ function drawBlob(b) {
     path = b.path,
     z = cam.z,
     sw = b.swell > 0.002, // a streak bite swells the drawing (body, face, hat) for a moment; physics keeps its size
-    dark = b.darkUntil > time; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
+    dark = b.darkUntil > time && !paused; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
   if (sw) {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -10524,7 +10534,7 @@ function render() {
   for (const b of vis) if (b._food && b._g && b._gf === frameNo) drawMouthFront(b, b._g);
   for (const b of vis) if (b.tongue) drawTongue(b);
   for (const b of blobs) if (b.tongue && !vis.includes(b)) drawTongue(b);
-  if (airCrumbs) drawAirCrumbs(x0, y0, x1, y1);
+  if (airCrumbs.length) drawAirCrumbs(x0, y0, x1, y1);
   for (const p of parts) {
     const e = p.t / p.T;
     if (p.fx) {
@@ -12711,6 +12721,9 @@ window.__kus = {
   biteWhy,
   get time() {
     return time;
+  },
+  get darkCd() {
+    return darkCd;
   },
   get blobs() {
     return blobs;

@@ -114,7 +114,7 @@ function fillFoodGrid() {
 }
 function updateFood(dt) {
   fillFoodGrid();
-  airCrumbs = 0;
+  airCrumbs.length = 0;
   for (let i = food.length - 1; i >= 0; i--) {
     const f = food[i];
     if (f.kind) {
@@ -122,7 +122,7 @@ function updateFood(dt) {
       f.delay -= dt;
       if (f.h > 0) {
         hopStep(f, dt);
-        if (f.h > 0) airCrumbs++;
+        if (f.h > 0) airCrumbs.push(f);
       }
       if (f.vx || f.vy) {
         f.x = clamp(f.x + f.vx * dt, 4, WORLD - 4);

@@ -265,13 +265,15 @@ function drawWounds(b) {
     ctx.fill();
     if (w.wetT > time) {
       // a fresh bite glistens for a moment along the inner edge of the filling (08-bite-fx)
-      const wa = (((w.wetT - time) / BFX.wetT) * 0.85 * al).toFixed(3);
-      ctx.strokeStyle = `rgba(255,255,255,${wa})`;
+      const ga = ctx.globalAlpha; // a fixed colour faded by alpha: no new string per wound per frame
+      ctx.globalAlpha = ga * ((w.wetT - time) / BFX.wetT) * 0.85 * al;
+      ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = Math.max(1.5 / cam.z, R * 0.022);
       ctx.lineCap = 'round';
       ctx.beginPath();
       for (let i = 1; i < n; i++) i > 1 ? ctx.lineTo(In[i * 2], In[i * 2 + 1]) : ctx.moveTo(In[i * 2], In[i * 2 + 1]);
       ctx.stroke();
+      ctx.globalAlpha = ga;
     }
     ctx.fillStyle = pore(pal, 0.55 * al);
     ctx.beginPath();

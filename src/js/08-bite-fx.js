@@ -11,7 +11,8 @@ const FX_STAR = 1,
   FX_SUGAR = 8;
 const splats = []; // filling stains on the tray, oldest first
 const CRUMB_SHAPE = [1, 0.78, 1.05, 0.7, 0.95]; // one torn outline shared by every crumb, turned by its own angle
-let airCrumbs = 0; // crumbs in the air this frame: drawn over the bodies
+const airCrumbs = []; // crumbs in the air this frame (refilled by updateFood): drawn over the bodies
+let darkCd = 0; // one cooldown for the dark blink across all victims: fewer than 3 flashes a second on screen
 const juice = (p) => hsl(p.h, Math.min(100, p.s + 5), Math.min(78, p.l + 4));
 const creamOf = (p) => hsl(p.fl[0], Math.round(p.fl[1] * 0.5), 93);
 
@@ -117,9 +118,9 @@ function sakugaBite(B, bx, by, out, chunkR, combo, big, hg, wnd) {
           });
         }
     }
-    if (combo >= 3 && time >= (B.darkCd || 0)) {
+    if (combo >= 3 && time >= darkCd) {
       B.darkUntil = time + BFX.darkT; // the victim's body goes dark for a blink; the world keeps moving
-      B.darkCd = time + BFX.darkCd; // fewer than 3 blinks a second: the photosensitive limit
+      darkCd = time + BFX.darkCd; // fewer than 3 blinks a second on the whole screen: the photosensitive limit
     }
   }
   biteCrystals(bx, by, out, lod === 2 ? 4 : 5 + Math.min(combo, 5), chunkR, false);
@@ -165,7 +166,7 @@ function sakugaBite(B, bx, by, out, chunkR, combo, big, hg, wnd) {
 }
 // a bot (or the boss) bites the player: where it landed, in red, and the player's own filling, no stains
 function hurtFx(B, bx, by, out, chunkR, wnd) {
-  if (!calm && time >= (B.starAt || 0)) {
+  if (!calm && time >= B.starAt) {
     biteStar(bx, by, chunkR * 1.3, '#ff2d55', '#ffd0da', '#ffffff');
     B.starAt = time + BFX.starCd;
   }
@@ -283,15 +284,19 @@ function drawCrumb(f, y) {
 function hopShadow(x, y, r, h) {
   const lift = Math.min(1, h / 160),
     s = r * (1 - lift * 0.4);
-  ctx.fillStyle = `rgba(10,4,2,${(0.32 * (1 - lift)).toFixed(3)})`;
+  const ga = ctx.globalAlpha; // a fixed colour faded by alpha: no new string per shadow per frame
+  ctx.globalAlpha = ga * 0.32 * (1 - lift);
+  ctx.fillStyle = '#0a0402';
   ctx.beginPath();
   ctx.ellipse(x + 1.5, y + 2, s * 1.05, s * 0.6, 0, 0, TAU);
   ctx.fill();
+  ctx.globalAlpha = ga;
 }
 function drawAirCrumbs(x0, y0, x1, y1) {
-  for (const f of food) {
-    if (!f.kind || !(f.h > 0) || f.x < x0 - 12 || f.x > x1 + 12 || f.y < y0 - 40 || f.y > y1 + 12) continue;
-    drawCrumb(f, f.y - f.h);
+  for (const f of airCrumbs) {
+    const y = f.y - f.h; // culled where it is drawn, lifted over its shadow
+    if (f.x < x0 - 12 || f.x > x1 + 12 || y < y0 - 12 || y > y1 + 12) continue;
+    drawCrumb(f, y);
   }
 }
 // under the bodies: shadows of what flies and the sugar that has landed

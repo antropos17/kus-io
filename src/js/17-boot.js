@@ -295,6 +295,9 @@ window.__kus = {
   get time() {
     return time;
   },
+  get darkCd() {
+    return darkCd;
+  },
   get blobs() {
     return blobs;
   },
