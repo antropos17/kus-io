@@ -423,7 +423,8 @@ function doBite(A, B, ang, dashBite) {
   if (B.isPlayer && CHEAT.god) {
     // cosmetic bite only
     B.hurtT = 0.35;
-    B.addWound(ang, massToR(bite) * 0.6);
+    const gw = B.addWound(ang, massToR(bite) * 0.6);
+    hurtFx(B, B.x + Math.cos(ang) * B.Rs, B.y + Math.sin(ang) * B.Rs, ang, massToR(bite) * 0.6, gw);
     kickPoints(B, ang, 0.5, -160);
     const nx = Math.cos(ang),
       ny = Math.sin(ang);
@@ -488,8 +489,11 @@ function doBite(A, B, ang, dashBite) {
   strands.push(ch.strand);
   spawnCrumbs(bx, by, bite - gain, B.pal, nx, ny);
   spawnDust(bx, by, B.pal, nx, ny, 6 + Math.min(10, chunkR / 3));
-  parts.push({ ring: true, x: bx, y: by, vx: 0, vy: 0, r: chunkR * 0.8, t: 0, T: 0.26, c: '#fff1dc' });
-  parts.push({ burst: true, x: bx, y: by, vx: 0, vy: 0, a: ang, r: chunkR, t: 0, T: 0.2, c: '#ffffff' });
+  if (!A.isPlayer && !B.isPlayer) {
+    // bots among themselves keep the old quiet ring and strokes; the player's bites get the sakuga set (08-bite-fx)
+    parts.push({ ring: true, x: bx, y: by, vx: 0, vy: 0, r: chunkR * 0.8, t: 0, T: 0.26, c: '#fff1dc' });
+    parts.push({ burst: true, x: bx, y: by, vx: 0, vy: 0, a: ang, r: chunkR, t: 0, T: 0.2, c: '#ffffff' });
+  }
   kickPoints(A, A.face, 1.1, -A.Rs * 2);
   const big = dashBite || intoWound || weak || king;
   if (big) A.wowT = 0.7;
@@ -497,23 +501,7 @@ function doBite(A, B, ang, dashBite) {
     const step = Math.min(A.combo, 6),
       hk = A.combo >= 2 && HEAVY.on ? Math.min(A.combo, 5) : 0, // a streak bite is felt in the body: swell, gobs, crunch
       hg = hk ? heavyBite(A, hk) : 1;
-    if (!lod) {
-      spawnDust(bx, by, B.pal, nx, ny, 3 + step);
-      for (let i = 0; i < 2 + (big ? 2 : 0) + hk; i++) {
-        const a = ang + rand(-0.9, 0.9),
-          sp = rand(160, 380);
-        parts.push({
-          x: bx,
-          y: by,
-          vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp,
-          r: rand(4, 6.5) * clamp(chunkR / 16, 0.7, 1.8) * hg, // only the picture grows: the piece's mass is the same
-          t: 0,
-          T: rand(0.4, 0.6),
-          c: flesh(B.pal, 1),
-        });
-      }
-    } // fat gobs of filling
+    sakugaBite(B, bx, by, ang, chunkR, A.combo, big, hg, wnd); // the heavy bite's hg makes the drops bigger: only the picture grows
     cam.zv += big ? 1.3 : 0.8;
     cam.sa = ang; // the camera leans in on every bite and is tugged the way the piece tears
     const ty = Math.min(by, A.y) - A.Rs * 0.9 - 26 / cam.z; // above the action, clear of the mouth
@@ -524,9 +512,9 @@ function doBite(A, B, ang, dashBite) {
       ['#ffd23f', '#ffc53f', '#ffb347', '#ff9a52', '#ff8370', '#ff6fa0'][step - 1],
       24 + Math.min(10, gain * 0.07) + (step - 1) * 2,
     );
-    if (intoWound) floatText(bx, ty - 28 / cam.z, t('float.wound'), '#ff8fb0', 18);
-    if (weak) floatText(bx, ty - 28 / cam.z, t('float.weak'), '#ff8fb0', 18);
-    else if (king) floatText(bx, ty - 28 / cam.z, t('float.king'), '#ffd23f', 18);
+    // one word for the reason the bite is worth more, by priority, over the numbers
+    const why = biteWhy(weak, intoWound, king, dashBite);
+    if (why) biteWord(bx, ty - 92 / cam.z, t(why), BITE_WORD_C[why]);
     const sugar0 = run.sugar;
     mission('bites', 1);
     onStreakBite(A, B, bx, by, run.sugar - sugar0, streakClose);
@@ -541,6 +529,7 @@ function doBite(A, B, ang, dashBite) {
     cam.shake = Math.max(cam.shake, 3 + Math.min(6, chunkR * 0.12) + (big ? 2 : 0));
   } else if (B.isPlayer) {
     floatText(B.x, B.y - B.Rs - 26 / cam.z, '−' + Math.round(bite), '#ff7a9c', 22);
+    hurtFx(B, bx, by, ang, chunkR, wnd);
     haptic(35);
     Sfx.hurt();
     flashT = 0.32;

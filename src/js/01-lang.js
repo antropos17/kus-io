@@ -443,6 +443,7 @@ const STR = {
   'float.wound': ['в ранку!', 'into the wound!'],
   'float.weak': ['слабое место!', 'weak spot!'],
   'float.king': ['кусь лидера!', 'Kusь the leader!'],
+  'float.dash': ['с разбегу!', 'lunge!'],
   'float.yum': ['ням! ', 'yum! '],
   'stick.hint': ['води пальцем', 'drag your finger'],
   fps: [

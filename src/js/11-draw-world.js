@@ -164,15 +164,12 @@ function drawFood(x0, y0, x1, y1) {
       ctx.drawImage(foodAtlas, f.ai * 32, f.c * 32, 32, 32, f.x - f.sz, f.y - f.sz, f.sz * 2, f.sz * 2);
       continue;
     }
+    if (f.h > 0) {
+      hopShadow(f.x, f.y, f.r, f.h); // still in the air: its shadow here, the crumb itself over the bodies (drawAirCrumbs)
+      continue;
+    }
     ctx.globalAlpha = f.age > 40 ? clamp((48 - f.age) / 8, 0, 1) : 1;
-    ctx.fillStyle = f.pal.base;
-    ctx.beginPath();
-    ctx.arc(f.x, f.y, f.r, 0, TAU);
-    ctx.fill();
-    ctx.fillStyle = flesh(f.pal, 0.9);
-    ctx.beginPath();
-    ctx.arc(f.x - f.r * 0.25, f.y - f.r * 0.25, f.r * 0.5, 0, TAU);
-    ctx.fill();
+    drawCrumb(f, f.y);
     ctx.globalAlpha = 1;
   }
 }
@@ -266,6 +263,16 @@ function drawWounds(b) {
     ctx.closePath();
     ctx.fillStyle = flesh(pal, 0.92 * al);
     ctx.fill();
+    if (w.wetT > time) {
+      // a fresh bite glistens for a moment along the inner edge of the filling (08-bite-fx)
+      const wa = (((w.wetT - time) / BFX.wetT) * 0.85 * al).toFixed(3);
+      ctx.strokeStyle = `rgba(255,255,255,${wa})`;
+      ctx.lineWidth = Math.max(1.5 / cam.z, R * 0.022);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let i = 1; i < n; i++) i > 1 ? ctx.lineTo(In[i * 2], In[i * 2 + 1]) : ctx.moveTo(In[i * 2], In[i * 2 + 1]);
+      ctx.stroke();
+    }
     ctx.fillStyle = pore(pal, 0.55 * al);
     ctx.beginPath();
     for (const p of w.pores) {
