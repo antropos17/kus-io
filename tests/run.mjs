@@ -1091,6 +1091,9 @@ test('skins: the rainbow keeps flowing at lod 1 and on a small candy; the overla
       fill = C.fill;
     const alpha = (id, px) => {
       const fx = k.skinTile(id).fx.pat;
+      // bots wear fixed patterns (Мусс wears galaxy): one on screen fills the same overlay at its own size, so it sits this frame out
+      const twins = k.blobs.filter((o) => o !== P && o.alive && o.skin === id);
+      for (const o of twins) o.alive = false;
       let a = -1;
       C.fill = function (...x) {
         if (this.fillStyle === fx) a = this.globalAlpha;
@@ -1101,6 +1104,7 @@ test('skins: the rainbow keeps flowing at lod 1 and on a small candy; the overla
       P.skin = id;
       k.render();
       C.fill = fill;
+      for (const o of twins) o.alive = true;
       return a;
     };
     for (const id of ['foil', 'aurora', 'galaxy']) out[id] = [alpha(id, 17), alpha(id, 60)];
