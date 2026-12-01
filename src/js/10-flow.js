@@ -344,7 +344,7 @@ function finishRun() {
   run.got = 0;
   if (!run.cheated) {
     if (mode === 't3') best3 = Math.max(best3, Math.round(run.max));
-    else if (mode === 'daily') dailySave(run.day, Math.round(run.max));
+    else if (mode === 'daily') run.froze = dailySave(run.day, Math.round(run.max));
     else best = Math.max(best, Math.round(run.max));
     run.got = Math.floor(run.sugar + Math.sqrt(run.max)); // plus a bonus for the biggest mass that tails off
     sugar += run.got;
@@ -497,7 +497,8 @@ function showOver() {
     : daily
       ? t(score > run.dayPrev && run.dayPrev ? 'best.dayNew' : 'best.day', dailyBest(run.day)) +
         (streak > 1 ? t('best.streak', streak, daysWord(streak)) : t('best.streak1')) +
-        (dailyRec.top > streak ? t('best.streakTop', dailyRec.top) : '')
+        (dailyRec.top > streak ? t('best.streakTop', dailyRec.top) : '') +
+        (run.froze ? t('best.freeze') : '')
       : t3
         ? best3 > prevBest3
           ? t('best.t3New', best3)

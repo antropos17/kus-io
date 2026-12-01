@@ -21,11 +21,14 @@ const prevKey = (k) => {
   d.setDate(d.getDate() - 1);
   return dayKey(d);
 };
+const dayNum = (k) => {
+  const d = keyDate(k);
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); // days since 1970, the same on any clock change
+};
 function dailyOf(k) {
   // every block of N days plays all N twists in a shuffled order; a block never starts with the twist the last one ended on
-  const d = keyDate(k),
-    n = DAILY.length,
-    num = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5),
+  const n = DAILY.length,
+    num = dayNum(k),
     blk = Math.floor(num / n);
   const order = (b) => {
     let s = (b * 2654435761 + 7) >>> 0;
@@ -51,19 +54,29 @@ const MONTHS = t('months').split(' ');
 const keyText = (k) => t('date', k % 100, MONTHS[(Math.floor(k / 100) % 100) - 1]);
 const daysWord = (n) => t('days', n);
 
-// kus.daily: the last day played, the best of that day, days in a row, the longest run of days
-let dailyRec = { d: 0, best: 0, streak: 0, top: 0 };
+// kus.daily: the last day played, the best of that day, days in a row, the longest run of days, the last missed day a freeze forgave
+let dailyRec = { d: 0, best: 0, streak: 0, top: 0, fz: 0 };
 try {
   const v = JSON.parse(localStorage.getItem('kus.daily') || 'null');
-  if (v && v.d > 0) dailyRec = { d: v.d | 0, best: v.best | 0, streak: v.streak | 0, top: v.top | 0 };
+  if (v && v.d > 0) dailyRec = { d: v.d | 0, best: v.best | 0, streak: v.streak | 0, top: v.top | 0, fz: v.fz | 0 };
 } catch (e) {}
+const FREEZE_DAYS = 7; // one missed day is forgiven, then the next one only this many days after it
 const dailyBest = (k) => (dailyRec.d === k ? dailyRec.best : 0);
-const dailyStreak = (k) => (dailyRec.d === k || dailyRec.d === prevKey(k) ? dailyRec.streak : 0); // a missed day breaks it
+// coming back on day k after missing exactly the day before it, with the freeze ready
+const dailyFrozen = (k) => {
+  const m = prevKey(k);
+  return dailyRec.d === prevKey(m) && (!dailyRec.fz || dayNum(m) - dayNum(dailyRec.fz) >= FREEZE_DAYS);
+};
+const dailyStreak = (k) => (dailyRec.d === k || dailyRec.d === prevKey(k) || dailyFrozen(k) ? dailyRec.streak : 0); // a second missed day breaks it
 function dailySave(k, score) {
+  // true when a freeze forgave the missed day
   const r = dailyRec;
+  let froze = false;
   if (r.d === k) r.best = Math.max(r.best, score);
   else {
-    r.streak = r.d === prevKey(k) ? r.streak + 1 : 1;
+    froze = dailyFrozen(k);
+    if (froze) r.fz = prevKey(k);
+    r.streak = r.d === prevKey(k) || froze ? r.streak + 1 : 1;
     r.d = k;
     r.best = score;
   }
@@ -71,6 +84,7 @@ function dailySave(k, score) {
   try {
     localStorage.setItem('kus.daily', JSON.stringify(r));
   } catch (e) {}
+  return froze;
 }
 const chalToday = () => !!(challenge && challenge.d && challenge.d === todayKey()); // a challenge for today's candy
 function renderDaily() {
