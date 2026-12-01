@@ -1372,7 +1372,15 @@ test('tray: switching rebuilds the pattern, the menu world shows it, the choice 
   assert(before.r > before.g && before.g > before.b, `the chocolate tray must be red-brown: ${JSON.stringify(before)}`);
   assert(after.g > after.r && after.b > before.b, `the mint tray must be green-teal: ${JSON.stringify(after)}`);
   await g.page.reload();
-  assert((await g.page.evaluate(() => window.__kus.chosenTray)) === 'mint', 'the tray must survive a reload');
+  // it failed once in a full run and never alone: the message carries what the new page read, so the next failure names the cause
+  const back = await g.page.evaluate(() => ({
+    chosen: window.__kus.chosenTray,
+    owns: window.__kus.owns('tray', 'mint'),
+    tray: localStorage.getItem('kus.tray'),
+    own: localStorage.getItem('kus.own'),
+    ready: document.readyState,
+  }));
+  assert(back.chosen === 'mint', `the tray must survive a reload: ${JSON.stringify(back)}`);
   await g.page.evaluate(() => localStorage.setItem('kus.tray', 'gold')); // gold was never bought
   await g.page.reload();
   const r2 = await g.page.evaluate(() => ({ chosen: window.__kus.chosenTray, saved: localStorage.getItem('kus.tray') }));
