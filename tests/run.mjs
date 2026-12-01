@@ -68,7 +68,7 @@ async function open({
 }
 const QUIET = `const k = window.__kus, P = k.player; k.pause(true);
   for (const key in k.CHEAT) k.CHEAT[key] = key === 'speed' ? 1 : false;
-  for (const b of k.blobs) if (b !== P) { b.x = 300 + Math.random() * 300; b.y = 3700; b.resetPoints(); }
+  for (const b of k.blobs) if (b !== P) { b.x = (P.x < 2000 ? 3400 : 300) + Math.random() * 300; b.y = P.y < 2000 ? 3700 : 300; b.resetPoints(); } // the corner across from the player: it may have spawned in any of them
   P.spawnT = 0;`;
 
 test('boot: menu and a new game start without errors (desktop and phone)', async () => {
