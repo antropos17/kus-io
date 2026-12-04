@@ -70,7 +70,7 @@ function botThink(b) {
         if (lethal && sd < 70 && facing > 0.4) lethalNear = true;
       }
     }
-    if (o.spawnT > 0 || (o.isPlayer && CHEAT.peace) || o.kind === 'hedgehog' || o.pShield > 0 || o.safe) continue; // nobody hunts spines or shields
+    if (o.spawnT > 0 || (o.isPlayer && CHEAT.peace) || o.kind === 'hedgehog' || o.pShield > 0 || o.safe || o.tame) continue; // nobody hunts spines, shields or the newcomer's snack
     if (o.boss && !b.isPlayer) continue; // the big cake is the player's to beat
     if (b.kind === 'piranha' && (o.kind === 'piranha' || (o.isPlayer && o.mass < 90))) continue;
     const gain = lethalFor(o.mass, myBite) ? o.mass * 0.9 : myBite * 0.84;
@@ -418,7 +418,7 @@ function botThinkSmart(b, S) {
         if (lethal && eff < strike && facing > 0.3) lethalNear = true;
       }
     }
-    if (o.spawnT > 0 || (o.isPlayer && CHEAT.peace) || o.kind === 'hedgehog' || o.pShield > 0 || o.safe || o.boss) continue; // nobody hunts spines, shields or the boss
+    if (o.spawnT > 0 || (o.isPlayer && CHEAT.peace) || o.kind === 'hedgehog' || o.pShield > 0 || o.safe || o.boss || o.tame) continue; // nobody hunts spines, shields, the boss or the newcomer's snack
     if (bigger) {
       // the small one's gamble: the back of a big one whose mind is elsewhere
       const back = facing < -0.15 && (facing < -0.6 || busyOf(o, b));

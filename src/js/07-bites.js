@@ -262,6 +262,7 @@ function biteScan(b) {
   for (const o of blobs) {
     if (o === b || !o.alive || o.spawnT > 0 || o.dodgeT > 0 || o.safe || (b.ai && o.isPlayer && CHEAT.peace)) continue;
     if ((o.boss && !b.isPlayer) || (b.boss && !o.isPlayer)) continue; // the big cake is the player's fight alone, and it bites only the player
+    if (o.tame && !b.isPlayer) continue; // the first run's snack waits for the player alone
     if (b.ai && b.ai.raid && o.kind === 'piranha') continue; // a raiding pack crowds round the player and must not eat itself
     const dx = mx - o.x,
       dy = my - o.y,
