@@ -151,7 +151,8 @@ function drawBlob(b) {
     pal = b.pal,
     path = b.path,
     z = cam.z,
-    sw = b.swell > 0.002; // a streak bite swells the drawing (body, face, hat) for a moment; physics keeps its size
+    sw = b.swell > 0.002, // a streak bite swells the drawing (body, face, hat) for a moment; physics keeps its size
+    dark = b.darkUntil > time && !paused; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
   if (sw) {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -159,7 +160,8 @@ function drawBlob(b) {
     ctx.translate(-b.x, -b.y);
   }
   if (b.kind === 'hedgehog' && R * z > 5) drawSpikes(b);
-  if (lod > 1 || R * z < 6) ctx.fillStyle = pal.base;
+  if (dark) ctx.fillStyle = '#2b1236';
+  else if (lod > 1 || R * z < 6) ctx.fillStyle = pal.base;
   else {
     const g = ctx.createRadialGradient(b.x - R * 0.36, b.y - R * 0.44, R * 0.06, b.x, b.y, R * 1.12);
     g.addColorStop(0, pal.light);
@@ -168,8 +170,8 @@ function drawBlob(b) {
     ctx.fillStyle = g;
   }
   ctx.fill(path);
-  const detail = R * z > (lod ? 15 : 9);
-  if (!lod && R * z > 30) {
+  const detail = !dark && R * z > (lod ? 15 : 9);
+  if (!dark && !lod && R * z > 30) {
     // translucent jelly core: a softer inner body lit from inside
     const pts = b.pts,
       N = pts.length,
@@ -188,8 +190,8 @@ function drawBlob(b) {
     ctx.fillStyle = cg;
     ctx.fill(core);
   }
-  if (b.skin !== 'plain' && lod < 2 && R * z > (lod ? 14 : 7)) drawSkin(b);
-  if (b.wounds.length && R * z > 4) drawWounds(b);
+  if (!dark && b.skin !== 'plain' && lod < 2 && R * z > (lod ? 14 : 7)) drawSkin(b);
+  if (!dark && b.wounds.length && R * z > 4) drawWounds(b);
   {
     if (detail) {
       ctx.fillStyle = 'rgba(255,255,255,0.3)';
@@ -236,7 +238,7 @@ function drawBlob(b) {
   const mo = Math.min(1, b.mouth);
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(1.4 / z, R * 0.05);
-  ctx.strokeStyle = pal.rim;
+  ctx.strokeStyle = dark ? '#fff1dc' : pal.rim;
   ctx.stroke(path);
   if (player && player.alive && b !== player && state === 'play') {
     if (lethalFor(player.mass, biteOf(b.mass, false))) {
@@ -434,6 +436,10 @@ function drawTexts(ox, oy, z) {
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
   for (const t of texts) {
+    if (t.bub) {
+      drawBiteWord(t, t.x * z + ox, t.y * z + oy);
+      continue;
+    }
     const e = t.t / t.T,
       sx = t.x * z + ox,
       sy = t.y * z + oy - 46 * e,
@@ -579,6 +585,7 @@ function render() {
     ctx.strokeRect(-12, -12, WORLD + 24, WORLD + 24);
     ctx.restore();
   }
+  if (splats.length) drawSplats(x0, y0, x1, y1);
   drawFood(x0, y0, x1, y1);
   drawPickups(x0, y0, x1, y1);
   frameNo++;
@@ -629,7 +636,7 @@ function render() {
       const e = p.t / p.T;
       ctx.globalAlpha = 1 - e;
       drawTrailShape(p, p.r * (1 - e * 0.5));
-    }
+    } else if (p.vh !== undefined) drawBiteFxUnder(p); // shadows of the drops and sugar in the air, the sugar that has landed
   ctx.globalAlpha = 1;
   drawWrap(z, ox, oy); // the runaway wrapper runs under the bodies
   drawStreakFuse(z);
@@ -645,8 +652,13 @@ function render() {
   for (const b of vis) if (b._food && b._g && b._gf === frameNo) drawMouthFront(b, b._g);
   for (const b of vis) if (b.tongue) drawTongue(b);
   for (const b of blobs) if (b.tongue && !vis.includes(b)) drawTongue(b);
+  if (airCrumbs.length) drawAirCrumbs(x0, y0, x1, y1);
   for (const p of parts) {
     const e = p.t / p.T;
+    if (p.fx) {
+      drawBiteFx(p, e, z);
+      continue;
+    }
     ctx.globalAlpha = 1 - e;
     if (p.burst) {
       ctx.strokeStyle = p.c;

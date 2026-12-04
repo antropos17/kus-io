@@ -16,6 +16,8 @@ class Blob {
     this.name = o.name;
     this.acc = o.acc || o.name;
     this.isPlayer = !!o.isPlayer;
+    this.darkUntil = 0; // the sakuga bite (08-bite-fx): the dark blink, the red star's cooldown
+    this.starAt = 0;
     this.pal = o.pal;
     this.mass = o.mass;
     this.x = o.x;
@@ -188,6 +190,7 @@ class Blob {
       seed: rand(1000),
       teeth: span >= 9 ? Math.min(7, Math.floor(span / 3)) : 0,
       pores: [],
+      wetT: 0, // a fresh bite glistens until then (08-bite-fx)
     };
     for (let i = 0, n = 3 + randi(4); i < n; i++) wnd.pores.push({ u: rand(-0.75, 0.75), v: rand(0.15, 0.85), s: rand(0.5, 1.2) });
     this.wounds.push(wnd);

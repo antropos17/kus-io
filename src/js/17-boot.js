@@ -287,6 +287,17 @@ window.__kus = {
   get parts() {
     return parts;
   },
+  // the sakuga bite (08-bite-fx)
+  BFX,
+  splats,
+  addSplat,
+  biteWhy,
+  get time() {
+    return time;
+  },
+  get darkCd() {
+    return darkCd;
+  },
   get blobs() {
     return blobs;
   },

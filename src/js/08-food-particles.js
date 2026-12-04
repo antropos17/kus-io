@@ -23,6 +23,10 @@ function spawnCrumbs(x, y, mass, pal, nx, ny, owner) {
       vy: Math.sin(a) * sp,
       m: each,
       r: clamp(2.2 * Math.sqrt(each) + 1.5, 2.5, 9),
+      h: 0.01, // crumbs fly up off the bite and fall onto the tray (08-bite-fx): edible only once they lie
+      vh: rand(260, 420),
+      b: 0,
+      rot: rand(TAU),
       pal,
       delay: 0.25,
       age: 0,
@@ -110,11 +114,16 @@ function fillFoodGrid() {
 }
 function updateFood(dt) {
   fillFoodGrid();
+  airCrumbs.length = 0;
   for (let i = food.length - 1; i >= 0; i--) {
     const f = food[i];
     if (f.kind) {
       f.age += dt;
       f.delay -= dt;
+      if (f.h > 0) {
+        hopStep(f, dt);
+        if (f.h > 0) airCrumbs.push(f);
+      }
       if (f.vx || f.vy) {
         f.x = clamp(f.x + f.vx * dt, 4, WORLD - 4);
         f.y = clamp(f.y + f.vy * dt, 4, WORLD - 4);
@@ -127,7 +136,7 @@ function updateFood(dt) {
         removeFood(i);
         continue;
       }
-      if (f.delay > 0) continue;
+      if (f.delay > 0 || f.h > 0) continue;
     }
     for (const b of foodGrid[foodCol(f.y) * FOOD_COLS + foodCol(f.x)]) {
       if (!b.alive || (f.owner === b && f.age < 1.5)) continue;
@@ -231,7 +240,7 @@ function updateParts(dt) {
   for (let i = parts.length - 1; i >= 0; i--) {
     const p = parts[i];
     p.t += dt;
-    if (p.t >= p.T) {
+    if (p.t >= p.T || (p.vh !== undefined && !hopStep(p, dt))) {
       parts[i] = parts[parts.length - 1];
       parts.pop();
       continue;
@@ -242,6 +251,7 @@ function updateParts(dt) {
     p.vx *= k;
     p.vy *= k;
   }
+  updateSplats(dt);
   for (let i = texts.length - 1; i >= 0; i--) {
     texts[i].t += dt;
     if (texts[i].t >= texts[i].T) texts.splice(i, 1);

@@ -2929,6 +2929,145 @@ test('heavy bite: a streak bite swells the candy and crunches; swallows and bonu
   await g.close();
 });
 
+// The sakuga bite (08-bite-fx, docs/bite-fx.md): a bite of the player on V at a streak step, counting the new parts it threw.
+const SAK = `const FX = { star: 1, speed: 2, wedge: 3, moon: 4, xtal: 5, cream: 6, drop: 7, sugar: 8 };
+  P.mass = 120; for (let i = 0; i < 40; i++) k.update(1 / 60);
+  const V = k.spawnBot(400); V.ai = null; V.spawnT = 0;
+  const G = k.spawnBot(1500); G.ai = null; G.spawnT = 0; // the leader, far away: V leads only when a test makes it heavier
+  for (let i = 0; i < 30; i++) { k.place(G, 600, 600, 0); k.update(1 / 60); }
+  const near = (p) => Math.hypot(p.x - V.x, p.y - V.y) < 800; // the bots parked far away keep biting each other
+  // everyone else (the piranhas of a stage raid too) stays parked far away: only the scripted bites land here
+  const park = () => { for (const b of k.blobs) if (b !== P && b !== V && b !== G && b.alive && Math.hypot(b.x - V.x, b.y - V.y) < 1200) { b.x = 300 + Math.random() * 300; b.y = 3700; b.resetPoints(); } };
+  const cnt = (kind) => k.parts.filter((p) => p.fx === kind && near(p)).length;
+  // dash: a lunge bite; g: G's mass (100 makes V the leader)
+  const bite = (combo, o = {}) => {
+    for (let i = 0; i < 60; i++) { P.mass = 120; V.mass = 400; G.mass = o.g || 1500; if (o.g) for (const b of k.blobs) if (b !== P && b !== V) b.mass = Math.min(b.mass, o.g); k.place(G, 600, 600, 0); P.biteCd = V.biteCd = 9; k.place(V, 2000, 1500, Math.PI); k.place(P, 2000 - V.Rs - P.Rs - 40, 1500, 0); park(); k.update(1 / 60); }
+    k.parts.length = 0; k.splats.length = 0; k.texts.length = 0;
+    V.wounds.length = 0;
+    k.place(P, 2000 - V.Rs - P.Rs + 4, 1500, 0); P.biteCd = 0; P.combo = combo - 1; P.comboT = combo > 1 ? 4 : 0; P.swell = 0;
+    const n0 = P.stats.bites; let f = 0;
+    while (f < 90 && P.stats.bites === n0) { k.pickups.length = 0; park(); if (o.dash && P.bite) P.bite.dash = true; P.tx = V.x; P.ty = V.y; V.tx = V.x; V.ty = V.y; V.biteCd = 9; k.update(1 / 60); f++; }
+    P.biteCd = 999; V.biteCd = 999;
+    return { star: cnt(FX.star), speed: cnt(FX.speed), wedge: cnt(FX.wedge), moon: cnt(FX.moon), xtal: cnt(FX.xtal), cream: cnt(FX.cream), drop: cnt(FX.drop), sugar: cnt(FX.sugar),
+      old: k.parts.filter((p) => (p.ring || p.burst) && near(p)).length, dark: V.darkUntil > k.time, words: k.texts.filter((x) => x.bub).map((x) => x.s) };
+  };
+  const idle = (n) => { for (let i = 0; i < n; i++) { P.biteCd = V.biteCd = 9; P.tx = P.x; P.ty = P.y; V.tx = V.x; V.ty = V.y; k.update(1 / 60); } };`;
+
+test('sakuga bite: the hit grows with the streak, juice, stains from ×2, falling crumbs, one word', async () => {
+  const g = await open();
+  const r = await g.page.evaluate(`(() => { ${QUIET} ${SAK} const out = {};
+    out.b1 = bite(1); idle(60); out.splat1 = k.splats.length;
+    out.b2 = bite(2); idle(50); out.splat2 = k.splats.length;
+    out.b3 = bite(3); out.darkGap = k.darkCd - V.darkUntil;
+    // crumbs fly: right after a bite some are in the air, and one at the player's mouth is not eaten until it lies
+    bite(1); const air = k.food.filter((f) => f.kind && f.h > 0); out.air = air.length;
+    const up = air.find((f) => f.vh > 60); // still rising: it cannot land within the frame
+    if (up) { const c = up; c.delay = 0; k.place(P, c.x, c.y, 0); P.tx = P.x; P.ty = P.y; P.biteCd = 9; k.update(1 / 60); out.notEaten = k.food.includes(c) && c.h > 0; }
+    idle(90); out.flying = k.food.filter((f) => f.kind && f.h > 0 && f.age > 1 && Math.hypot(f.x - V.x, f.y - V.y) < 800).length; // the bots parked far away keep biting each other
+    // stains: never more than BFX.splatMax, the oldest goes first
+    k.splats.length = 0; for (let i = 0; i < 40; i++) k.addSplat({ x: 2000 + i, y: 1500, r: 4, c: '#fff' });
+    out.splatCap = k.splats.length; out.splatFirst = k.splats[0].x; out.splatMax = k.BFX.splatMax;
+    k.setLod(1); out.l1 = bite(3); k.setLod(2); out.l2 = bite(3); k.setLod(0);
+    // the word: none on a plain bite, one by priority
+    out.wPlain = bite(1).words; out.wDash = bite(1, { dash: true }).words;
+    out.wKing = bite(1, { g: 100 }).words; out.leader = k.leader === V; out.wDashKing = bite(1, { g: 100, dash: true }).words;
+    // the priority itself (a bite into a fresh wound cannot be staged reliably: the settling second heals it)
+    out.why = [[1, 1, 1, 1], [0, 1, 1, 1], [0, 0, 1, 1], [0, 0, 0, 1], [0, 0, 0, 0]].map((a) => k.biteWhy(...a.map(Boolean)));
+    k.annShow(3); out.wAnn = bite(1, { dash: true }).words; k.annReset();
+    // a bot bites the player: a red star at most once per 0.15 s, the player's own drops, no stains
+    const hurt = () => { for (let i = 0; i < 60; i++) { P.mass = 600; V.mass = 250; P.biteCd = V.biteCd = 9; k.place(P, 2000, 1500, Math.PI); k.place(V, 2000 - P.Rs - V.Rs - 40, 1500, 0); park(); k.update(1 / 60); }
+      k.parts.length = 0; k.splats.length = 0; P.wounds.length = 0;
+      k.place(V, 2000 - P.Rs - V.Rs + 4, 1500, 0); V.biteCd = 0; const n0 = V.stats.bites; let f = 0;
+      while (f < 90 && V.stats.bites === n0) { park(); V.tx = P.x; V.ty = P.y; P.tx = P.x; P.ty = P.y; P.biteCd = 9; k.update(1 / 60); f++; }
+      V.biteCd = 999; const d = k.parts.filter((p) => p.fx === FX.drop);
+      return { bit: V.stats.bites > n0, star: cnt(FX.star), xtal: cnt(FX.xtal), drops: d.length, stains: d.some((p) => p.splat), gap: P.starAt - k.time, old: k.parts.filter((p) => (p.ring || p.burst) && near(p)).length }; };
+    out.hurt = hurt();
+    // bots among themselves: the old ring and strokes, nothing new, but their crumbs fall too
+    const W = k.spawnBot(150); W.ai = null; W.spawnT = 0; V.mass = 400; idle(30);
+    for (let i = 0; i < 60; i++) { V.mass = 400; W.mass = 150; V.biteCd = W.biteCd = 9; k.place(W, 3000, 2500, 0); k.place(V, 3000 - W.Rs - V.Rs - 40, 2500, 0); k.update(1 / 60); }
+    k.parts.length = 0; k.place(V, 3000 - W.Rs - V.Rs + 4, 2500, 0); V.biteCd = 0; const vb = V.stats.bites; let f = 0;
+    while (f < 90 && V.stats.bites === vb) { V.tx = W.x; V.ty = W.y; W.tx = W.x; W.ty = W.y; W.biteCd = 9; P.biteCd = 9; k.update(1 / 60); f++; }
+    out.bb = { bit: V.stats.bites > vb, fx: k.parts.filter((p) => p.fx && near(p)).length, old: k.parts.filter((p) => (p.ring || p.burst) && near(p)).length,
+      air: k.food.filter((c) => c.kind && c.h > 0 && Math.hypot(c.x - W.x, c.y - W.y) < W.Rs * 3).length };
+    out.finite = k.parts.every((p) => Number.isFinite(p.x + p.y + (p.h || 0))) && k.food.every((c) => Number.isFinite(c.x + c.y + (c.h || 0)));
+    for (let i = 0; i < 10; i++) { k.update(1 / 60); k.render(); }
+    return out; })()`);
+  const S = (o) => JSON.stringify(o);
+  assert(
+    r.b1.star === 1 &&
+      r.b1.speed === 12 &&
+      r.b1.wedge === 3 &&
+      r.b1.moon === 0 &&
+      r.b1.xtal === 6 &&
+      r.b1.cream === 3 &&
+      r.b1.drop === 4 &&
+      r.b1.sugar === 9 &&
+      r.b1.old === 0 &&
+      !r.b1.dark,
+    `a plain bite: star, 12 lines, 3 wedges, 6 crystals, cream, 4 drops, sugar, no moons, no old ring, no dark blink: ${S(r.b1)}`,
+  );
+  assert(r.splat1 === 0, `no stains on a plain bite: ${r.splat1}`);
+  assert(
+    r.b2.moon === 2 && r.b2.wedge === 5 && r.b2.drop === 5 && r.splat2 > 0 && !r.b2.dark,
+    `×2: moons, 5 wedges, 5 drops, stains: ${S(r.b2)} stains ${r.splat2}`,
+  );
+  assert(
+    r.b3.wedge === 7 && r.b3.drop === 6 && r.b3.dark && Math.abs(r.darkGap - 0.35) < 1e-6,
+    `×3: 7 wedges, the dark blink, at most once per 0.4 s: ${S(r.b3)} gap ${r.darkGap}`,
+  );
+  assert(
+    r.air > 0 && r.notEaten && r.flying === 0,
+    `crumbs fly, are not eaten in the air and land: air ${r.air} notEaten ${r.notEaten} still flying ${r.flying}`,
+  );
+  assert(r.splatCap === r.splatMax && r.splatFirst === 2040 - r.splatMax, `stains are capped, oldest first: ${r.splatCap} first ${r.splatFirst}`);
+  assert(
+    r.l1.star === 1 && r.l1.moon === 0 && r.l1.cream === 0 && r.l1.drop === 3 && r.l1.wedge === 7,
+    `lod 1: no moons, no cream, half the drops: ${S(r.l1)}`,
+  );
+  assert(
+    r.l2.star === 1 && r.l2.drop === 0 && r.l2.wedge === 0 && r.l2.speed === 0 && r.l2.sugar === 0 && r.l2.xtal === 4 && r.l2.dark,
+    `lod 2: the star, 4 crystals and the dark blink only: ${S(r.l2)}`,
+  );
+  assert(r.wPlain.length === 0, `no word on a plain bite: ${r.wPlain}`);
+  assert(S(r.wDash) === S(['С РАЗБЕГУ!']), `the lunge's word: ${r.wDash}`);
+  assert(r.leader && S(r.wKing) === S(['КУСЬ ЛИДЕРА!']), `the leader's word: leader ${r.leader} ${r.wKing}`);
+  assert(S(r.wDashKing) === S(['КУСЬ ЛИДЕРА!']), `one word by priority, the leader before the lunge: ${r.wDashKing}`);
+  assert(S(r.why) === S(['float.weak', 'float.wound', 'float.king', 'float.dash', '']), `priority: cherry, wound, leader, lunge: ${S(r.why)}`);
+  assert(r.wAnn.length === 0, `no word while the big word of swallows is up: ${r.wAnn}`);
+  assert(
+    r.hurt.bit &&
+      r.hurt.star === 1 &&
+      r.hurt.xtal === 4 &&
+      r.hurt.drops >= 2 &&
+      r.hurt.drops <= 3 &&
+      !r.hurt.stains &&
+      r.hurt.old === 0 &&
+      Math.abs(r.hurt.gap - 0.15) < 1e-6,
+    `a bot's bite on the player: one red star (again in 0.15 s), 4 crystals, 2-3 own drops, no stains: ${S(r.hurt)}`,
+  );
+  assert(
+    r.bb.bit && r.bb.fx === 0 && r.bb.old === 2 && r.bb.air > 0,
+    `bots among themselves: the old ring, no new parts, falling crumbs: ${S(r.bb)}`,
+  );
+  assert(r.finite, 'a part or a crumb went NaN');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+
+  // reduce motion: no star, lines, wedges, moons or dark blink; the crystals, cream and juice stay
+  const c = await open({ reducedMotion: 'reduce' });
+  const q = await c.page.evaluate(`(() => { ${QUIET} ${SAK} return bite(3); })()`);
+  assert(q.star + q.speed + q.wedge + q.moon === 0 && !q.dark && q.xtal > 0 && q.cream === 3 && q.drop === 6, `reduce motion: ${S(q)}`);
+  assert(c.errors.length === 0, c.errors.join(' | '));
+  await c.close();
+
+  // English: the same word in English, in capitals
+  const e = await open({ locale: 'en-US' });
+  const w = await e.page.evaluate(`(() => { ${QUIET} ${SAK} return [bite(1, { dash: true }).words, bite(1, { g: 100 }).words]; })()`);
+  assert(S(w) === S([['LUNGE!'], ['KUSЬ THE LEADER!']]), `English words: ${S(w)}`);
+  assert(e.errors.length === 0, e.errors.join(' | '));
+  await e.close();
+});
+
 test('sound: every effect plays without throwing', async () => {
   const g = await open();
   const r = await g.page.evaluate(async () => {
