@@ -3309,6 +3309,10 @@ test('soak: 3 simulated minutes at a ragged frame rate, nothing breaks or gets s
     const age = new Map(),
       inside = new Map(),
       prev = new Map();
+    // two pushes the game gives on purpose run faster than a lunge: the rescue from a lethal bite throws the player free
+    // (graceT set anew, +520 on top of the bite's yank), and a stuck tongue reels the lighter end in; the time each last happened
+    const flung = new Map(),
+      reeled = new Map();
     const held = (o, key, on, dt, lim) => {
       const id = key + o.id;
       if (!on) return void age.delete(id);
@@ -3333,6 +3337,11 @@ test('soak: 3 simulated minutes at a ragged frame rate, nothing breaks or gets s
       const c = k.cam;
       if (!Number.isFinite(c.x + c.y + c.z + c.kx + c.ky)) hit('cameraNaN', [c.x, c.z]);
       const bl = k.blobs;
+      for (const o of bl)
+        if (o.alive && o.tongue && o.tongue.state === 'stuck') {
+          reeled.set(o.id, T);
+          reeled.set(o.tongue.target.id, T);
+        }
       for (const b of bl) {
         if (!b.alive) continue;
         if (!Number.isFinite(b.x + b.y + b.vx + b.vy + b.Rs + b.mass + b.mouth + b.sq)) {
@@ -3343,10 +3352,12 @@ test('soak: 3 simulated minutes at a ragged frame rate, nothing breaks or gets s
         let far = 0;
         for (const q of b.pts) far = Math.max(far, Math.hypot(q.x - b.x, q.y - b.y));
         if (!(far / b.Rs < 3)) hit('outlineBlewUp', [b.name, +(far / b.Rs).toFixed(2)]);
-        const p = prev.get(b.id); // no body may jump further than its fastest lunge allows
-        if (p && Math.hypot(b.x - p[0], b.y - p[1]) > Math.max(18, b.maxSpeed() * 2.7 * 1.15 * dt) * (dt / (1 / 60) > 1 ? 1.6 : 1))
+        const p = prev.get(b.id); // no body may jump further than its fastest lunge allows, plus a push it was given on purpose
+        if (p && b.graceT > p[2] + 0.01) flung.set(b.id, T);
+        const extra = (T - (flung.get(b.id) ?? -9) < 0.6 ? 700 : 0) + (T - (reeled.get(b.id) ?? -9) < 0.5 ? 400 : 0);
+        if (p && Math.hypot(b.x - p[0], b.y - p[1]) > Math.max(18, (b.maxSpeed() * 2.7 * 1.15 + extra) * dt) * (dt / (1 / 60) > 1 ? 1.6 : 1))
           hit('teleport', [b.name, Math.round(Math.hypot(b.x - p[0], b.y - p[1]))]);
-        prev.set(b.id, [b.x, b.y]);
+        prev.set(b.id, [b.x, b.y, b.graceT || 0]);
         held(b, 'biteStuck', !!b.bite, dt, 0.6);
         held(b, 'pieceStuck', !!(b.chunk && !b.chunk.dead), dt, 3);
         held(b, 'tongueStuck', !!b.tongue, dt, 3.5);
