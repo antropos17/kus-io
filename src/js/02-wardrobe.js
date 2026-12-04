@@ -36,11 +36,9 @@ function saveOwn() {
 }
 function buyItem(slot, id) {
   const price = priceOf(slot, id);
-  if (!price || owns(slot, id) || sugar < price) return false;
-  sugar -= price;
+  if (!price || owns(slot, id) || !ledgerSpend(price)) return false;
   own[slot].push(id);
   saveOwn();
-  saveSugar();
   return true;
 }
 function loadOwn(bestStored) {

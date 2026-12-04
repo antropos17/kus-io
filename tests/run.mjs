@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { truePng, ico, rgbaOf } from '../tools/png.mjs';
 import { checkFace } from '../tools/fonts.mjs';
 
@@ -484,6 +484,105 @@ test('pinned in a corner: a shoved body stays at the rim and does not jump', asy
   assert(r.rim > 0.84, `the pinned body was pushed into the wall to ${r.rim.toFixed(2)} of its radius`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
+});
+
+test('ledger: the bank takes sugar, gives it back only when it has enough, and the save follows', async () => {
+  const g = await open({ play: false });
+  const r = await g.page.evaluate(() => {
+    const k = window.__kus,
+      save = () => localStorage.getItem('kus.sugar'),
+      out = {};
+    k.setSugar(0);
+    k.ledgerAdd(120);
+    out.added = [k.sugar, save()];
+    out.short = k.ledgerSpend(200);
+    out.kept = [k.sugar, save()];
+    out.paid = k.ledgerSpend(50);
+    out.spent = [k.sugar, save()];
+    return out;
+  });
+  assert(r.added[0] === 120 && r.added[1] === '120', `adding 120 to an empty bank gave ${r.added}`);
+  assert(
+    r.short === false && r.kept[0] === 120 && r.kept[1] === '120',
+    `spending 200 of 120 must refuse and keep the bank, got ${r.short} ${r.kept}`,
+  );
+  assert(r.paid === true && r.spent[0] === 70 && r.spent[1] === '70', `spending 50 of 120 must leave 70, got ${r.paid} ${r.spent}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test("ledger: the payout moves a clean run's pot plus the root of its peak mass into the bank; a run with cheats gets nothing", async () => {
+  const g = await open({ play: false });
+  const r = await g.page.evaluate(() => {
+    const k = window.__kus,
+      out = {};
+    k.setSugar(0);
+    k.run.max = 100;
+    k.run.cheated = false;
+    k.ledgerPot(11);
+    out.pot = k.run.sugar;
+    out.clean = [k.ledgerClose(), k.sugar, localStorage.getItem('kus.sugar')];
+    k.run.cheated = true;
+    out.dirty = [k.ledgerClose(), k.sugar];
+    return out;
+  });
+  assert(r.pot === 11, `the pot holds ${r.pot} after adding 11`);
+  assert(r.clean.join() === '21,21,21', `pot 11 and peak 100 must pay 11 + 10 = 21 into the bank, got paid/bank/save ${r.clean}`);
+  assert(r.dirty.join() === '0,21', `a run with cheats must pay nothing, got paid/bank ${r.dirty}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test("ledger: the missions' debt reaches the bank on the next start once, and a payout settles it", async () => {
+  const g = await open({ play: false });
+  const bank = () => g.page.evaluate(() => [window.__kus.sugar, localStorage.getItem('kus.sugar')].join());
+  const reload = async () => {
+    await g.page.reload();
+    await g.page.waitForTimeout(600);
+  };
+  await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.setSugar(0);
+    k.ledgerAdd(100);
+    k.ledgerOwe(7); // a run the app never ended
+  });
+  await reload();
+  const first = await bank();
+  await reload();
+  const second = await bank();
+  await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.ledgerOwe(5);
+    k.run.cheated = false;
+    k.ledgerClose(); // the payout carries the debt in its pot, so the debt is settled
+  });
+  await reload();
+  const settled = await bank();
+  assert(first === '107,107', `the next start must pay the debt of 7 into a bank of 100, got bank/save ${first}`);
+  assert(second === '107,107', `a second start must not pay the debt again, got ${second}`);
+  assert(settled === '107,107', `a debt settled by a payout must not be paid again on the next start, got ${settled}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test("ledger: the chest's base is three tenths of the payout, never under 3 or over 40", async () => {
+  const g = await open({ play: false });
+  const bases = await g.page.evaluate(() => [5, 100, 1000].map((got) => window.__kus.ledgerChestBase(got)).join());
+  assert(bases === '3,30,40', `payouts 5, 100, 1000 must give chest bases 3, 30, 40, got ${bases}`);
+  await g.close();
+});
+
+test("ledger: only the ledger writes the bank and the run's pot (and the setSugar test hook)", async () => {
+  const dir = join(root, 'src', 'js'),
+    write = /(^|[^.\w$])sugar\s*([-+]?=)(?!=)|\brun\.sugar\s*([-+]?=)(?!=)/,
+    found = [];
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js') && n !== '02-ledger.js'))
+    readFileSync(join(dir, f), 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        if (write.test(line) && !(f === '17-boot.js' && /^\s*sugar = v;/.test(line))) found.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+  assert(found.length === 0, `sugar written outside 02-ledger.js:\n        ${found.join('\n        ')}`);
 });
 
 test('sugar: earned in a clean run, paid at the end, one chest pick, two-tap shop', async () => {

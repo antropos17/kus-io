@@ -1493,6 +1493,58 @@ document.documentElement.lang = LANG;
 document.title = t('title');
 applyLang();
 
+// ---------- the sugar ledger: the bank, the run's pot and the missions' debt (see GLOSSARY.md) ----------
+// Every write to the bank (sugar) and to the run's pot (run.sugar) goes through here; anyone may read them.
+// The ledger keeps the numbers and their saves; showing them is the caller's job.
+let sugar = 0; // the bank, spent in the wardrobe and on the chest's reroll
+function saveSugar() {
+  try {
+    localStorage.setItem('kus.sugar', String(sugar));
+  } catch (e) {}
+}
+function ledgerAdd(n) {
+  sugar += n;
+  saveSugar();
+}
+function ledgerSpend(n) {
+  // false and nothing taken when the bank is short
+  if (sugar < n) return false;
+  sugar -= n;
+  saveSugar();
+  return true;
+}
+function ledgerPot(n) {
+  run.sugar += n; // nothing shown: earn() adds the HUD, the wrapper sends its cubes
+}
+function ledgerClose() {
+  // the payout: a clean run's pot plus a bonus for its peak mass that tails off; nothing for a run with cheats
+  const got = run.cheated ? 0 : Math.floor(run.sugar + Math.sqrt(run.max));
+  sugar += got;
+  M.owed = 0; // the missions' sugar was in the pot (or is lost with a run with cheats)
+  saveSugar();
+  saveM();
+  return got;
+}
+const CHEST = { x: [1, 2, 5], reroll: 3 }; // the end card's chest: three prizes as multiples of its base; a reroll costs 3 bases
+const ledgerChestBase = (got) => clamp(Math.round(got * 0.3), 3, 40);
+function ledgerOwe(n) {
+  // a finished mission's prize, already in the pot, is kept in the save until the payout: a run the app never ends still pays it
+  M.owed = (M.owed | 0) + n;
+  saveM();
+}
+function ledgerLoad() {
+  // at boot, once the missions' save is read: the bank, plus the debt of a run that never got its payout
+  try {
+    sugar = Math.max(0, parseInt(localStorage.getItem('kus.sugar'), 10) || 0);
+  } catch (e) {}
+  if (M.owed > 0) {
+    sugar += M.owed;
+    M.owed = 0;
+    saveSugar();
+    saveM();
+  }
+}
+
 // ---------- tuning ----------
 const WORLD = 4000,
   FOOD_TARGET = 1300,
@@ -2333,11 +2385,9 @@ function saveOwn() {
 }
 function buyItem(slot, id) {
   const price = priceOf(slot, id);
-  if (!price || owns(slot, id) || sugar < price) return false;
-  sugar -= price;
+  if (!price || owns(slot, id) || !ledgerSpend(price)) return false;
   own[slot].push(id);
   saveOwn();
-  saveSugar();
   return true;
 }
 function loadOwn(bestStored) {
@@ -2450,7 +2500,6 @@ let mode = 'free',
   prevBest3 = 0,
   lastFx = '';
 let run = { bites: 0, kills: 0, max: 0, deaths: 0, t0: 0, cheated: false, sugar: 0 }; // totals for the whole run, across lives in the timed mode
-let sugar = 0; // sugar in the bank, spent on patterns
 const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
 const DIFFS = {
   // start mass, how eagerly bots go for you, seconds between lucky escapes (0 = none), your speed edge, how long a bot keeps chasing
@@ -5995,8 +6044,7 @@ function albumEat(B) {
     addFeed(t('al.new', `<b>${esc(nameOf(s.name))}</b>`), 4200);
     if (!rowMissing(s.row).length && !album.r.includes(s.row)) {
       album.r.push(s.row);
-      sugar += ROW_SUGAR;
-      saveSugar();
+      ledgerAdd(ROW_SUGAR);
       run.rowDone = t('row.' + s.row);
       addFeed(t('al.rowFeed', esc(run.rowDone), ROW_SUGAR), 5000);
       Sfx.power();
@@ -6554,7 +6602,7 @@ function mission(type, n, absolute) {
       // done: the prize is sugar, more for a later circle of missions
       m.paid = misReward(m);
       earn(m.paid);
-      M.owed = (M.owed | 0) + m.paid; // kept in the save until the run is banked: a run the app never ends still pays it
+      ledgerOwe(m.paid);
       if (run.mis) run.mis.push(m.c | 0);
       addFeed(t('mis.doneSugar', m.paid));
       Sfx.power();
@@ -6578,13 +6626,8 @@ const missionRows = () =>
 // ---------- sugar ----------
 const sugarEl = $('sugar');
 function earn(n) {
-  run.sugar += n;
+  ledgerPot(n);
   sugarSync(); // flying cubes hold their share back until they land
-}
-function saveSugar() {
-  try {
-    localStorage.setItem('kus.sugar', String(sugar));
-  } catch (e) {}
 }
 function countUp(el, n) {
   if (calm || n < 2) {
@@ -6627,7 +6670,7 @@ function renderSweet(m, score) {
   $('sweetBank').textContent = t('sweet.bank', sugar);
   $('chestT').textContent = t('chest.t');
   chestCards();
-  run.chestBase = clamp(Math.round(got * 0.3), 3, 40);
+  run.chestBase = ledgerChestBase(got);
   run.rerolled = false;
   rerollAsk = false;
   renderReroll(false);
@@ -6637,7 +6680,7 @@ function chestCards() {
 }
 let rerollAsk = false; // the first tap on the reroll button asked, the second pays
 function rerollPrice() {
-  return 3 * run.chestBase;
+  return CHEST.reroll * run.chestBase;
 }
 function renderReroll(picked) {
   const show = picked && !run.rerolled && sugar >= rerollPrice();
@@ -6653,24 +6696,24 @@ $('chestRow').addEventListener('click', (e) => {
   if (!pick || !run.chest) return;
   run.chest = false;
   const base = run.chestBase,
-    prizes = [base, base * 2, base * 5];
+    prizes = CHEST.x.map((x) => base * x);
   for (let i = 2; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [prizes[i], prizes[j]] = [prizes[j], prizes[i]];
   }
   const won = prizes[+pick.dataset.i];
-  sugar += won;
-  saveSugar();
+  ledgerAdd(won);
   [...$('chestRow').children].forEach((b, i) => {
     b.textContent = '+' + prizes[i];
     b.disabled = true;
     b.classList.add(b === pick ? 'got' : 'open');
   });
-  $('chestT').textContent = t(won === base * 5 ? 'chest.top' : 'chest.got', won);
+  const top = won === base * CHEST.x[2];
+  $('chestT').textContent = t(top ? 'chest.top' : 'chest.got', won);
   $('sweetBank').textContent = t('sweet.bank', sugar);
   $('near').textContent = nearText(mode, Math.round(run.max));
   Sfx.power();
-  haptic(won === base * 5 ? 30 : 12);
+  haptic(top ? 30 : 12);
   rerollAsk = false;
   renderReroll(true);
 });
@@ -6682,8 +6725,7 @@ $('chestAgain').addEventListener('click', () => {
     renderReroll(true);
     return;
   }
-  sugar -= price;
-  saveSugar();
+  ledgerSpend(price);
   run.rerolled = true;
   run.chest = true;
   rerollAsk = false;
@@ -6817,22 +6859,17 @@ function finishRun() {
   document.body.classList.remove('playing');
   prevBest = best;
   prevBest3 = best3;
-  run.got = 0;
   if (!run.cheated) {
     if (mode === 't3') best3 = Math.max(best3, Math.round(run.max));
     else if (mode === 'daily') run.froze = dailySave(run.day, Math.round(run.max));
     else best = Math.max(best, Math.round(run.max));
-    run.got = Math.floor(run.sugar + Math.sqrt(run.max)); // plus a bonus for the biggest mass that tails off
-    sugar += run.got;
   }
+  run.got = ledgerClose();
   run.chest = run.got > 0;
-  M.owed = 0; // the missions' sugar is in run.got now (or lost with a cheated run); saveM below
-  saveSugar();
   if (!run.cheated) {
     // a mission that made no headway in this whole run (deaths inside it count once) makes way after MIS_IDLE runs
     for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
     M.act = M.act.filter((m) => !(m.idle >= MIS_IDLE));
-    saveM();
   }
   try {
     localStorage.setItem('kus.best', String(best));
@@ -8337,7 +8374,7 @@ function revealTick(P, dt) {
   if (R.t >= 1.5 && !R.paid) {
     R.paid = true;
     if (runActive && !P.cheated && !run.cheated) {
-      run.sugar += amt; // first into run.sugar, then the cubes carry it to the pill
+      ledgerPot(amt); // first into run.sugar, then the cubes carry it to the pill
       sugarFly(P.x, P.y - revealOff(P, z) / z, amt, 8 + 3 * R.final); // the cubes leave from the number
       sumEl.textContent = t('wrap.caught', amt);
       sumEl.classList.add('on');
@@ -11558,8 +11595,7 @@ async function adWatch() {
   adBusy = false;
   let key = 'ad.err';
   if (r === 'reward') {
-    sugar += AD_SUGAR;
-    saveSugar();
+    ledgerAdd(AD_SUGAR);
     try {
       localStorage.setItem('kus.ads', JSON.stringify({ d: dayKey(new Date()), n: adsSeen() + 1 }));
     } catch (e) {}
@@ -11588,8 +11624,7 @@ function credit(id, tx) {
     seen = JSON.parse(localStorage.getItem('kus.tx') || '[]') || [];
   } catch (e) {}
   if (tx && seen.includes(tx)) return false;
-  sugar += p.sugar;
-  saveSugar();
+  ledgerAdd(p.sugar);
   if (tx) {
     seen.push(tx);
     try {
@@ -12611,7 +12646,6 @@ function start(data) {
     chosenTrail = localStorage.getItem('kus.trail') || 'none';
     chosenTray = localStorage.getItem('kus.tray') || 'choco';
     chosenSkin = localStorage.getItem('kus.skin') || 'plain';
-    sugar = Math.max(0, parseInt(localStorage.getItem('kus.sugar'), 10) || 0);
     if (localStorage.getItem('kus.lbmin') === '1') $('board').classList.add('min');
   } catch (e) {}
   if (typeof data.skin === 'string') chosenSkin = data.skin;
@@ -12639,13 +12673,7 @@ function start(data) {
     }
   } catch (e) {}
   loadOwn(best);
-  if (M.owed > 0) {
-    // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
-    sugar += M.owed;
-    M.owed = 0;
-    saveSugar();
-    saveM();
-  }
+  ledgerLoad(); // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
   rollMissions();
   newcomer = best <= 0 && best3 <= 0; // the end of every run writes kus.best, so its absence means no run was ever finished
   try {
@@ -12904,10 +12932,17 @@ window.__kus = {
     return sugar;
   },
   setSugar(v) {
-    sugar = v;
+    sugar = v; // a test hook: the one write to the bank outside the ledger, and it does not save
     renderBank();
     renderSkins();
   },
+  ledgerAdd,
+  ledgerSpend,
+  ledgerPot,
+  ledgerClose,
+  ledgerOwe,
+  ledgerChestBase,
+  CHEST,
   get food() {
     return food;
   },

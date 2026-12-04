@@ -440,7 +440,7 @@ function revealTick(P, dt) {
   if (R.t >= 1.5 && !R.paid) {
     R.paid = true;
     if (runActive && !P.cheated && !run.cheated) {
-      run.sugar += amt; // first into run.sugar, then the cubes carry it to the pill
+      ledgerPot(amt); // first into run.sugar, then the cubes carry it to the pill
       sugarFly(P.x, P.y - revealOff(P, z) / z, amt, 8 + 3 * R.final); // the cubes leave from the number
       sumEl.textContent = t('wrap.caught', amt);
       sumEl.classList.add('on');

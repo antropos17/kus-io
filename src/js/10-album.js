@@ -97,8 +97,7 @@ function albumEat(B) {
     addFeed(t('al.new', `<b>${esc(nameOf(s.name))}</b>`), 4200);
     if (!rowMissing(s.row).length && !album.r.includes(s.row)) {
       album.r.push(s.row);
-      sugar += ROW_SUGAR;
-      saveSugar();
+      ledgerAdd(ROW_SUGAR);
       run.rowDone = t('row.' + s.row);
       addFeed(t('al.rowFeed', esc(run.rowDone), ROW_SUGAR), 5000);
       Sfx.power();
