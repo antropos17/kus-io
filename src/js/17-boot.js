@@ -387,7 +387,7 @@ window.__kus = {
   rollMissions,
   renderMissions,
   misReward,
-  die,
+  die: runDeath,
   cont,
   CONT,
   contShow,
@@ -461,6 +461,7 @@ window.__kus = {
   ledgerPot,
   ledgerClose,
   ledgerOwe,
+  runEnd,
   ledgerChestBase,
   CHEST,
   get food() {
@@ -474,7 +475,7 @@ window.__kus = {
     renderMode();
   },
   toMenu,
-  die, // tests: a death without staging a bite
+  die: runDeath, // tests: a death without staging a bite
   ANN,
   get ann() {
     return ann;

@@ -32,8 +32,7 @@ for (let i = 0; i < 14; i++) {
 dashEl.appendChild(dashSpr);
 let domF = -1,
   domLvl = -1,
-  domLow = false,
-  lastP = null;
+  domLow = false;
 // the sprinkles that fly in from the screen edges at step 3
 const RUSH_POOL = 40,
   rushSpr = Array.from({ length: RUSH_POOL }, () => ({ on: false, x: 0, y: 0, vx: 0, vy: 0, a: 0, t: 0, T: 1, c: '' }));
@@ -144,10 +143,6 @@ function streakClear() {
 }
 function streakTick(dt) {
   const P = player;
-  if (P !== lastP) {
-    lastP = P; // a new life or run: nothing of the old streak stays
-    streakClear();
-  }
   const live = !!(P && P.alive && P.comboT > 0 && P.combo > 1),
     lvl = live ? streakLevel(P.combo) : 0;
   if (live) streakDom(P, lvl);

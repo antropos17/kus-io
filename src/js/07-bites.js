@@ -584,7 +584,7 @@ function swallowWhole(A, B) {
     Sfx.hurt();
     flashT = 0.5;
     cam.shake = 12;
-    die(A);
+    runDeath(A);
   } else if (state === 'play') {
     const v = hearVol(B.x, B.y) * 0.5;
     if (v > 0.04) Sfx.at(B.x).gulp(v);

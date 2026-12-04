@@ -235,37 +235,6 @@ function fixDiff() {
     diffPick = null;
   }
 }
-function spawnPlayer(spawnT) {
-  const m0 = day === 'tiny' ? 16 : DIFFS[diff].start;
-  shownMass = m0;
-  const name = (nick.value || '').trim().slice(0, 14) || t('defName'),
-    [x, y] = safeSpawn();
-  player = new Blob({
-    name,
-    pal: PALS[chosen],
-    mass: m0,
-    x,
-    y,
-    isPlayer: true,
-    spawnT,
-    hat: owns('hat', chosenHat) ? chosenHat : 'none',
-    eyes: owns('eyes', chosenEyes) ? chosenEyes : 'none',
-    trail: owns('trail', chosenTrail) ? chosenTrail : 'none',
-    skin: skinOpen(chosenSkin) ? chosenSkin : 'plain',
-  });
-  blobs.push(player);
-  state = 'play';
-  killer = null;
-  deadT = 0;
-  cam.x = x;
-  cam.y = y;
-  input.sx = W / 2 + 1;
-  input.sy = H / 2;
-  stick.id = -1;
-  stick.on = false;
-  stick.mag = 0;
-  input.dashHeld = false;
-}
 function startGame() {
   trophyStop(); // the win card's glaze, for «Вторая смена» and a new game alike
   if (state === 'won') return secondShift(); // the win screen's main button carries on
@@ -285,20 +254,7 @@ function startGame() {
   } catch (e) {}
   fixDiff();
   clearAsk();
-  rollMissions();
-  saveM();
-  run = { bites: 0, kills: 0, max: 0, deaths: 0, t0: time, cheated: false, sugar: 0, mis: [] };
-  for (const m of M.act) m.at = m.got;
-  clearWrap();
-  contClear();
-  sugarReset();
-  runActive = true;
-  timeLeft = timed() ? 180 : 0;
-  day = null;
-  if (mode === 'daily') startDaily();
-  stageStart();
-  spawnPlayer(4);
-  tutor = newcomer ? { prey: tutorPrey() } : null;
+  runStart();
   document.body.classList.add('playing');
   menuEl.classList.add('hidden');
   overEl.classList.add('hidden');
@@ -328,92 +284,10 @@ function tally() {
   run.max = Math.max(run.max, st.maxMass);
   if (player.cheated) run.cheated = true;
 }
-function finishRun() {
-  clearWrap(); // a wrapper still running or in its reveal pays nothing
-  sugarSettle();
-  runActive = false;
-  document.body.classList.remove('playing');
-  prevBest = best;
-  prevBest3 = best3;
-  if (!run.cheated) {
-    if (mode === 't3') best3 = Math.max(best3, Math.round(run.max));
-    else if (mode === 'daily') run.froze = dailySave(run.day, Math.round(run.max));
-    else best = Math.max(best, Math.round(run.max));
-  }
-  run.got = ledgerClose();
-  run.chest = run.got > 0;
-  if (!run.cheated) {
-    // a mission that made no headway in this whole run (deaths inside it count once) makes way after MIS_IDLE runs
-    for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
-    M.act = M.act.filter((m) => !(m.idle >= MIS_IDLE));
-  }
-  try {
-    localStorage.setItem('kus.best', String(best));
-    localStorage.setItem('kus.best3', String(best3));
-  } catch (e) {}
-  saveM();
-  renderHats();
-  if (tutor) tutor.prey.tame = false;
-  tutor = null;
-  if (newcomer) {
-    newcomer = false; // from now on the menu is the full one
-    document.body.classList.remove('first');
-  }
-}
-function die(by) {
-  clearWrap();
-  annReset();
-  tally();
-  stick.id = -1;
-  stick.on = false;
-  input.dashHeld = false;
-  state = 'dead';
-  deadT = 0;
-  killer = by;
-  if (contCan()) {
-    cont.pend = true; // the payout waits for «Продолжить» or «Нет» (10-continue)
-    return;
-  }
-  if (timed() && runActive && timeLeft > 0) {
-    run.deaths++;
-    addFeed(t('feed.back'));
-    return;
-  } // the clock keeps running
-  finishRun();
-}
-function endTimed() {
-  annReset();
-  if (player && player.alive) {
-    tally();
-    player.alive = false;
-    spawnDust(player.x, player.y, player.pal, 0, 0, 12);
-  }
-  stick.id = -1;
-  stick.on = false;
-  input.dashHeld = false;
-  killer = null;
-  state = 'dead';
-  deadT = 0;
-  finishRun();
-}
 function toMenu() {
   clearAsk();
-  clearWrap();
   annReset();
-  sugarSettle();
-  if (cont.pend) {
-    contHide(); // leaving the offer pays the run as «Нет» does
-    finishRun();
-  }
-  if (state === 'play' && player && player.alive) {
-    tally();
-    player.alive = false;
-    finishRun();
-  }
-  if (state === 'won' && player) {
-    player.alive = false;
-    spawnDust(player.x, player.y, player.pal, 0, 0, 12);
-  } // the run was paid out when the cake fell
+  runLeave();
   stageStop();
   trophyStop();
   state = 'menu';
@@ -814,26 +688,7 @@ function update(dt) {
   if (blobs.some((b) => !b.alive)) blobs = blobs.filter((b) => b.alive);
   population();
   stageUpdate(dt);
-  if (runActive && timed()) {
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      endTimed();
-    }
-  }
-  if (state === 'play' && mode === 'free' && player && player.alive) contLog(dt);
-  if (state === 'dead') {
-    deadT += dt;
-    if (cont.pend) {
-      if (deadT > CONT.delay && !cont.on) contShow();
-    } else if (runActive) {
-      if (deadT > 1.6) {
-        spawnPlayer(3);
-        hudT = 0;
-      }
-    } // timed mode: back on the field
-    else if (deadT > 1.1 && overEl.classList.contains('hidden')) showOver();
-  }
+  runTick(dt);
   streakTick(dt);
   updateCamera(dt);
   updateHUD(dt);

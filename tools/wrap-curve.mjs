@@ -8,8 +8,8 @@
 //   wrapSugar the sugar those reveals paid, seen as the payout step in run.sugar
 //   runSugar  the sum of run.got over the runs: the sugar the game itself paid at the end of each run (wrapper sugar included)
 //   share     wrapSugar / runSugar;  shareAt60 = share * 0.6 / catchRate, the share if 60% were caught
-// A run ends through the game's own path: the first death calls finishRun, a run still alive at the limit goes through toMenu(),
-// which calls finishRun for a living player. run.got is read after that.
+// A run ends through the game's own path: the first death calls runEnd, a run still alive at the limit goes through toMenu(),
+// which calls runEnd for a living player. run.got is read after that.
 //   OUT=file.json saves every run and the summary. PAR=4 runs that many pages at once.
 // Time moves by hand in 1/60 s steps with the game paused, so a busy machine changes only how long it takes.
 // Needs a fresh `npm run build`. Uses the installed Chrome (CHROME=/path overrides it).

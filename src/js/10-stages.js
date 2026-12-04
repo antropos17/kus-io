@@ -285,7 +285,7 @@ function stageWin() {
   const P = player,
     secs = time - run.t0,
     first = stg.lap === 0;
-  earn(BOSS.sugar); // once for each cake beaten; finishRun pays it only for a clean run
+  earn(BOSS.sugar); // once for each cake beaten; runEnd pays it only for a clean run
   tally();
   run.won = { secs, lap: stg.lap, rec: false, prev: clearRec.best || 0 }; // prev: the record before this win, for the trophy card
   if (!run.cheated && first) {
@@ -296,7 +296,7 @@ function stageWin() {
       localStorage.setItem('kus.clear', JSON.stringify(clearRec));
     } catch (e) {}
   }
-  finishRun();
+  runEnd();
   state = 'won';
   stg.wonMass = P.mass;
   stick.id = -1;
@@ -307,15 +307,7 @@ function stageWin() {
 function secondShift() {
   // the same candy, mass and place; a fresh score and sugar count, the events by timers and faster
   const P = player;
-  annReset(); // a fresh shift, a fresh chain
-  rollMissions();
-  for (const m of M.act) m.at = m.got;
-  saveM();
-  run = { bites: 0, kills: 0, max: 0, deaths: 0, t0: time, cheated: false, sugar: 0, lap: stg.lap + 1, mis: [] };
-  sugarReset();
-  contClear();
-  runActive = true;
-  state = 'play';
+  runShift(stg.lap + 1);
   P.safe = false;
   P.mass = stg.wonMass;
   P.spawnT = 1.5;

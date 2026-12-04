@@ -585,6 +585,64 @@ test("ledger: only the ledger writes the bank and the run's pot (and the setSuga
   assert(found.length === 0, `sugar written outside 02-ledger.js:\n        ${found.join('\n        ')}`);
 });
 
+test('run: a run is paid out once, however many times its end is called', async () => {
+  const g = await open();
+  const r = await g.page.evaluate(`(() => { ${QUIET}
+    k.setSugar(0);
+    k.ledgerPot(9); // a fresh run: peak mass 0, so the payout is the pot alone
+    k.runEnd(); const first = [k.run.got, k.sugar];
+    k.runEnd(); return { first, second: [k.run.got, k.sugar] }; })()`);
+  assert(r.first.join() === '9,9', `the first end must pay the pot of 9, got paid/bank ${r.first}`);
+  assert(r.second.join() === '9,9', `a second end must pay nothing, got paid/bank ${r.second}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('run: leaving to the menu while a timed run waits to bring the candy back pays the run', async () => {
+  const g = await open({ play: false });
+  const r = await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.setSugar(0);
+    k.pause(true);
+    k.setMode('t3');
+    k.startGame();
+    k.player.spawnT = 0;
+    k.ledgerPot(9);
+    k.player.alive = false;
+    k.die(null); // the clock runs on: the candy comes back in 1.6 s
+    const waiting = k.state === 'dead' && k.timeLeft > 0;
+    k.toMenu();
+    return { waiting, got: k.run.got, bank: k.sugar };
+  });
+  assert(r.waiting, 'the timed run did not wait to bring the candy back');
+  assert(r.got >= 9 && r.bank === r.got, `leaving must pay the run's pot of 9 and more, got paid/bank ${r.got}/${r.bank}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+// what the old life's streak may still show: its summary pill and a stamp
+const STREAK_LEFT = `const leftover = () => { document.getElementById('streakSum').classList.add('on'); k.streak.sumT = 2; if (!k.stamps.length) k.stamps.push({ txt: 'Ням!', t: 0, hw: 0 }); };
+  const clean = () => !document.getElementById('streakSum').classList.contains('on') && k.stamps.length === 0 && k.streak.sumT === 0;`;
+
+test('run: a new life starts with nothing of the old streak, at once («Продолжить» and the timed comeback)', async () => {
+  const a = await open({ init: APPFAKE });
+  const cont = await a.page.evaluate(`(() => { ${QUIET} ${DIE} ${STREAK_LEFT}
+    dieNow(); const offer = until('cont');
+    leftover(); k.contYes(); return { offer, clean: clean() }; })()`);
+  assert(cont.offer && cont.clean, `«Продолжить» must start the new life without the old streak, before any frame: ${JSON.stringify(cont)}`);
+  assert(a.errors.length === 0, a.errors.join(' | '));
+  await a.close();
+  const g = await open({ play: false });
+  const t3 = await g.page.evaluate(`(() => { const k = window.__kus; ${STREAK_LEFT}
+    k.pause(true); k.setMode('t3'); k.startGame(); const P0 = k.player; P0.spawnT = 0;
+    P0.alive = false; k.die(null);
+    let f = 0; for (; f < 200 && k.player === P0; f++) { leftover(); k.update(1 / 60); }
+    return { back: k.player !== P0, clean: clean() }; })()`);
+  assert(t3.back && t3.clean, `the timed comeback must start without the old streak: ${JSON.stringify(t3)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 test('sugar: earned in a clean run, paid at the end, one chest pick, two-tap shop', async () => {
   const g = await open({ play: false });
   const r = await g.page.evaluate(() => {
@@ -890,7 +948,7 @@ test('wardrobe: old saves keep what they had, a broken save does not break, buyi
   assert(own2 === r.own, `own changed on the second load: ${r.own} -> ${own2}`);
   const hat = await g.page.evaluate(() => {
     const k = window.__kus;
-    k.chosenHat = 'halo'; // never owned: only the owns() guard in spawnPlayer can stop it
+    k.chosenHat = 'halo'; // never owned: only the owns() guard in runLife can stop it
     k.pause(true);
     k.startGame();
     return k.player.hat;

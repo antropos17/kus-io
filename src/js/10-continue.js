@@ -46,7 +46,7 @@ function contYes() {
     m = contMass();
   contHide();
   run.contUsed = true;
-  spawnPlayer(CONT.back);
+  runLife(CONT.back);
   player.mass = m;
   shownMass = m;
   player.stats.maxMass = Math.max(peak, m);
@@ -56,7 +56,7 @@ function contYes() {
 function contNo() {
   if (!cont.pend) return;
   contHide();
-  finishRun();
+  runEnd();
   showOver();
 }
 function contFrame(rdt) {
