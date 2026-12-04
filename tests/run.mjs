@@ -146,6 +146,21 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
     }
 });
 
+test('first visit: a hungry bot right next to the newcomer\'s snack leaves it for the player', async () => {
+  const g = await open();
+  const r = await g.page.evaluate(`(() => { ${QUIET}
+    const S = k.spawnBot(14), B = k.spawnBot(60);
+    S.tame = true; // the snack tutorPrey makes in the first run
+    S.x = S.hx = S.tx = P.x < 2000 ? P.x + 700 : P.x - 700; S.y = S.hy = S.ty = P.y;
+    B.x = S.x + S.Rs + B.Rs + 20; B.y = S.y;
+    for (const b of [S, B]) { b.spawnT = 0; b.vx = b.vy = 0; b.resetPoints(); }
+    for (let i = 0; i < 180; i++) k.update(1 / 60);
+    return { alive: S.alive, on: k.blobs.includes(S), kills: B.stats.kills }; })()`);
+  assert(r.alive && r.on, `a bot ate the newcomer's snack within 3 s (alive ${r.alive}, on the field ${r.on}, the bot's kills ${r.kills})`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 test('menu: sections and Play fit the screen, nothing overlaps, targets are 44px; an opened section scrolls into view', async () => {
   for (const locale of ['ru-RU', 'en-US'])
     try {
