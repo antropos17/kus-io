@@ -78,8 +78,7 @@ async function adWatch() {
   adBusy = false;
   let key = 'ad.err';
   if (r === 'reward') {
-    sugar += AD_SUGAR;
-    saveSugar();
+    ledgerAdd(AD_SUGAR);
     try {
       localStorage.setItem('kus.ads', JSON.stringify({ d: dayKey(new Date()), n: adsSeen() + 1 }));
     } catch (e) {}
@@ -108,8 +107,7 @@ function credit(id, tx) {
     seen = JSON.parse(localStorage.getItem('kus.tx') || '[]') || [];
   } catch (e) {}
   if (tx && seen.includes(tx)) return false;
-  sugar += p.sugar;
-  saveSugar();
+  ledgerAdd(p.sugar);
   if (tx) {
     seen.push(tx);
     try {

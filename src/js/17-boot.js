@@ -166,7 +166,6 @@ function start(data) {
     chosenTrail = localStorage.getItem('kus.trail') || 'none';
     chosenTray = localStorage.getItem('kus.tray') || 'choco';
     chosenSkin = localStorage.getItem('kus.skin') || 'plain';
-    sugar = Math.max(0, parseInt(localStorage.getItem('kus.sugar'), 10) || 0);
     if (localStorage.getItem('kus.lbmin') === '1') $('board').classList.add('min');
   } catch (e) {}
   if (typeof data.skin === 'string') chosenSkin = data.skin;
@@ -194,13 +193,7 @@ function start(data) {
     }
   } catch (e) {}
   loadOwn(best);
-  if (M.owed > 0) {
-    // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
-    sugar += M.owed;
-    M.owed = 0;
-    saveSugar();
-    saveM();
-  }
+  ledgerLoad(); // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
   rollMissions();
   newcomer = best <= 0 && best3 <= 0; // the end of every run writes kus.best, so its absence means no run was ever finished
   try {
@@ -394,7 +387,7 @@ window.__kus = {
   rollMissions,
   renderMissions,
   misReward,
-  die,
+  die: runDeath,
   cont,
   CONT,
   contShow,
@@ -459,10 +452,18 @@ window.__kus = {
     return sugar;
   },
   setSugar(v) {
-    sugar = v;
+    sugar = v; // a test hook: the one write to the bank outside the ledger, and it does not save
     renderBank();
     renderSkins();
   },
+  ledgerAdd,
+  ledgerSpend,
+  ledgerPot,
+  ledgerClose,
+  ledgerOwe,
+  runEnd,
+  ledgerChestBase,
+  CHEST,
   get food() {
     return food;
   },
@@ -474,7 +475,7 @@ window.__kus = {
     renderMode();
   },
   toMenu,
-  die, // tests: a death without staging a bite
+  die: runDeath, // tests: a death without staging a bite
   ANN,
   get ann() {
     return ann;
