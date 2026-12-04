@@ -68,7 +68,7 @@ async function open({
 }
 const QUIET = `const k = window.__kus, P = k.player; k.pause(true);
   for (const key in k.CHEAT) k.CHEAT[key] = key === 'speed' ? 1 : false;
-  for (const b of k.blobs) if (b !== P) { b.x = 300 + Math.random() * 300; b.y = 3700; b.resetPoints(); }
+  for (const b of k.blobs) if (b !== P) { b.x = (P.x < 2000 ? 3400 : 300) + Math.random() * 300; b.y = P.y < 2000 ? 3700 : 300; b.resetPoints(); } // the corner across from the player: it may have spawned in any of them
   P.spawnT = 0;`;
 
 test('boot: menu and a new game start without errors (desktop and phone)', async () => {
@@ -471,6 +471,7 @@ test('mouth: on the front rim where the candy looks, food goes into it, a sudden
 test('pinned in a corner: a shoved body stays at the rim and does not jump', async () => {
   const g = await open();
   const r = await g.page.evaluate(`(() => { ${QUIET}
+    for (const b of k.blobs) if (b !== P) { b.x = 3400 + Math.random() * 300; b.y = 300; b.resetPoints(); } // QUIET may park them by the corner this test pins in
     const B = k.spawnBot(2000), S = k.spawnBot(300); for (const b of [B, S]) { b.ai = null; b.spawnT = 0; }
     for (let i = 0; i < 30; i++) k.update(1/60);
     k.place(P, 3000, 3000, 0); k.place(S, S.Rs * 0.85, S.Rs * 0.85, 0); k.place(B, S.Rs + B.Rs * 0.8, S.Rs + B.Rs * 0.8, 0);
@@ -1091,6 +1092,9 @@ test('skins: the rainbow keeps flowing at lod 1 and on a small candy; the overla
       fill = C.fill;
     const alpha = (id, px) => {
       const fx = k.skinTile(id).fx.pat;
+      // bots wear fixed patterns (Мусс wears galaxy): one on screen fills the same overlay at its own size, so it sits this frame out
+      const twins = k.blobs.filter((o) => o !== P && o.alive && o.skin === id);
+      for (const o of twins) o.alive = false;
       let a = -1;
       C.fill = function (...x) {
         if (this.fillStyle === fx) a = this.globalAlpha;
@@ -1101,6 +1105,7 @@ test('skins: the rainbow keeps flowing at lod 1 and on a small candy; the overla
       P.skin = id;
       k.render();
       C.fill = fill;
+      for (const o of twins) o.alive = true;
       return a;
     };
     for (const id of ['foil', 'aurora', 'galaxy']) out[id] = [alpha(id, 17), alpha(id, 60)];
@@ -1368,7 +1373,15 @@ test('tray: switching rebuilds the pattern, the menu world shows it, the choice 
   assert(before.r > before.g && before.g > before.b, `the chocolate tray must be red-brown: ${JSON.stringify(before)}`);
   assert(after.g > after.r && after.b > before.b, `the mint tray must be green-teal: ${JSON.stringify(after)}`);
   await g.page.reload();
-  assert((await g.page.evaluate(() => window.__kus.chosenTray)) === 'mint', 'the tray must survive a reload');
+  // it failed once in a full run and never alone: the message carries what the new page read, so the next failure names the cause
+  const back = await g.page.evaluate(() => ({
+    chosen: window.__kus.chosenTray,
+    owns: window.__kus.owns('tray', 'mint'),
+    tray: localStorage.getItem('kus.tray'),
+    own: localStorage.getItem('kus.own'),
+    ready: document.readyState,
+  }));
+  assert(back.chosen === 'mint', `the tray must survive a reload: ${JSON.stringify(back)}`);
   await g.page.evaluate(() => localStorage.setItem('kus.tray', 'gold')); // gold was never bought
   await g.page.reload();
   const r2 = await g.page.evaluate(() => ({ chosen: window.__kus.chosenTray, saved: localStorage.getItem('kus.tray') }));
