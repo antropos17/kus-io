@@ -350,6 +350,7 @@ const STR = {
   'best.streak': [(n, w) => `${n} ${w} подряд`, (n, w) => `${n} ${w} in a row`],
   'best.streak1': ['Первый день серии', 'First day of a streak'],
   'best.streakTop': [(n) => `, рекорд ${n}`, (n) => `, record ${n}`],
+  'best.freeze': [' · ❄ пропуск прощён', ' · ❄ missed day forgiven'],
   'best.t3New': [(n) => `Новый рекорд на 3 минуты: ${n}`, (n) => `New 3-minute record: ${n}`],
   'best.t3': [(n) => `Рекорд на 3 минуты: ${n}`, (n) => `3-minute record: ${n}`],
   'best.recNew': [(n) => `Новый рекорд: ${n}`, (n) => `New record: ${n}`],

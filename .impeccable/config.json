@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/style.css"
+        ],
+        "createdAt": "2026-12-01T08:53:37.365Z",
+        "reason": "Claude: L287 .sh::after is a chevron drawn with two borders and rotated, not a card accent"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/style.css"
+        ],
+        "createdAt": "2026-12-01T08:53:45.340Z",
+        "reason": "Claude: every hit is inset 0 -3px 0, a bottom lip that gives the game's candy tiles their thickness, not a side bar"
+      }
+    ]
+  }
+}

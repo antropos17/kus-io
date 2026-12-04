@@ -1796,24 +1796,46 @@ test('daily: the twist depends only on the date', async () => {
   await g.close();
 });
 
-test('daily: best of the day and days in a row, a missed day breaks the streak', async () => {
+test('daily: best of the day and days in a row, two missed days break the streak', async () => {
   const g = await open({ play: false });
   const r = await g.page.evaluate(`(() => { ${DAY} const out = {};
     out.a1 = play(20261123, 120); out.a2 = play(20261123, 90); out.a3 = play(20261123, 150);
     out.over = document.getElementById('best').textContent;
     out.b = play(20261124, 70); out.overB = document.getElementById('best').textContent;
     out.c = play(20261125, 80);
-    at(20261127); out.gone = k.daily.streak(20261127);
-    out.d = play(20261127, 60); out.overD = document.getElementById('best').textContent;
+    at(20261128); out.gone = k.daily.streak(20261128);
+    out.d = play(20261128, 60); out.overD = document.getElementById('best').textContent;
     out.saved = JSON.parse(localStorage.getItem('kus.daily')); return out; })()`);
   assert(r.a1.best === 120 && r.a1.streak === 1, `first run: ${JSON.stringify(r.a1)}`);
   assert(r.a2.best === 120 && r.a3.best === 150 && r.a3.streak === 1, `same day must keep the best: ${JSON.stringify([r.a2, r.a3])}`);
   assert(r.over.includes('150'), `end screen: "${r.over}"`);
   assert(r.b.best === 70 && r.b.streak === 2 && r.overB.includes('2 дня подряд'), `next day: ${JSON.stringify(r.b)} "${r.overB}"`);
   assert(r.c.streak === 3 && r.c.top === 3, `third day: ${JSON.stringify(r.c)}`);
-  assert(r.gone === 0, 'a missed day must show no streak');
-  assert(r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3'), `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`);
-  assert(r.saved && r.saved.d === 20261127 && r.saved.best === 60, `kus.daily: ${JSON.stringify(r.saved)}`);
+  assert(r.gone === 0, 'two missed days must show no streak');
+  assert(r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3') && !r.overD.includes('❄'), `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`);
+  assert(r.saved && r.saved.d === 20261128 && r.saved.best === 60 && r.saved.fz === 0, `kus.daily: ${JSON.stringify(r.saved)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('daily: a freeze forgives one missed day, then not again for 7 days', async () => {
+  const g = await open({ play: false });
+  const r = await g.page.evaluate(`(() => { ${DAY} const out = {}; const over = () => document.getElementById('best').textContent;
+    play(20261123, 50); play(20261124, 50); play(20261125, 50);
+    at(20261127); out.kept = k.daily.streak(20261127);
+    out.a = play(20261127, 50); out.overA = over(); play(20261127, 70); out.overA2 = over();
+    play(20261128, 50); out.overB = over();
+    at(20261130); out.gone = k.daily.streak(20261130);
+    out.c = play(20261130, 50);
+    play(20261201, 50); play(20261202, 50); out.d = play(20261204, 50); // missed Dec 3: 7 days after Nov 26
+    out.saved = JSON.parse(localStorage.getItem('kus.daily'));
+    localStorage.removeItem('kus.daily'); return out; })()`);
+  assert(r.kept === 3, `a single missed day must keep the streak on show: ${r.kept}`);
+  assert(r.a.streak === 4 && r.a.fz === 20261126 && r.overA.includes('4 дня подряд') && r.overA.includes('❄ пропуск прощён'), `forgiven: ${JSON.stringify(r.a)} "${r.overA}"`);
+  assert(!r.overA2.includes('❄') && !r.overB.includes('❄'), `the note is for the forgiving run only: "${r.overA2}" "${r.overB}"`);
+  assert(r.gone === 0 && r.c.streak === 1 && r.c.fz === 20261126, `a second miss inside the week breaks it: ${r.gone} ${JSON.stringify(r.c)}`);
+  assert(r.d.streak === 4 && r.d.fz === 20261203 && r.d.top === 5, `a week later the freeze is back: ${JSON.stringify(r.d)}`);
+  assert(r.saved.fz === 20261203, `kus.daily: ${JSON.stringify(r.saved)}`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
 });
