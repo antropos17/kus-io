@@ -471,6 +471,7 @@ test('mouth: on the front rim where the candy looks, food goes into it, a sudden
 test('pinned in a corner: a shoved body stays at the rim and does not jump', async () => {
   const g = await open();
   const r = await g.page.evaluate(`(() => { ${QUIET}
+    for (const b of k.blobs) if (b !== P) { b.x = 3400 + Math.random() * 300; b.y = 300; b.resetPoints(); } // QUIET may park them by the corner this test pins in
     const B = k.spawnBot(2000), S = k.spawnBot(300); for (const b of [B, S]) { b.ai = null; b.spawnT = 0; }
     for (let i = 0; i < 30; i++) k.update(1/60);
     k.place(P, 3000, 3000, 0); k.place(S, S.Rs * 0.85, S.Rs * 0.85, 0); k.place(B, S.Rs + B.Rs * 0.8, S.Rs + B.Rs * 0.8, 0);
