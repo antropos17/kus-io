@@ -788,7 +788,7 @@ document.getElementById('nojs').style.display = 'none';
   <div id="score"><div id="mass">0</div><div class="lbl" data-t="hud.mass">масса</div><div id="sugar" aria-label="сахар 0"><span class="sock"><svg viewBox="0 0 24 24"><path d="M12 2.5 21 7.2 12 11.9 3 7.2Z" fill="#fffaf0" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><path d="M3 7.2 12 11.9V21.5L3 16.8Z" fill="#efe1c8" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><path d="M21 7.2 12 11.9V21.5L21 16.8Z" fill="#d6bd95" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><circle cx="9.5" cy="6.6" r=".9" fill="#fff"/><circle cx="14.2" cy="7.6" r=".7" fill="#fff"/><circle cx="6.5" cy="12" r=".6" fill="#fff"/></svg></span><span class="num"></span><span class="mult"></span></div><div id="timer"></div><div id="goal"></div><div id="stage" class="off"><span class="fill"></span><span class="t"></span><b></b></div><div id="cheatTag"></div><div id="fpsTag"></div><div id="fx"></div><div id="streakSum" role="status"></div><div id="feed" aria-live="polite"></div></div>
   <button id="pauseBtn" type="button" aria-label="Пауза" title="Пауза (Esc)" data-ta="pause" data-tt="pause.tip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><i class="pg" aria-hidden="true">☰</i></button>
   <button id="dash" type="button" aria-label="Рывок с укусом" data-ta="a.dash" data-tc="dash.low"><span><b data-t="btn.kus">Кусь</b><small data-t="btn.space">пробел</small><i class="pg" aria-hidden="true">A</i></span></button>
-  <button id="dodge" type="button" aria-label="Язык-присоска" data-ta="a.tongue"><span><b data-t="btn.tongue">Язык</b><small>shift</small><i class="pg" aria-hidden="true">B</i></span></button>
+  <button id="dodge" type="button" aria-label="Язык-присоска" data-ta="a.tongue"><span><b data-t="btn.tongue">Язык</b><small>E</small><i class="pg" aria-hidden="true">B</i></span></button>
 </div>
 
 <div id="board"><div class="bt" data-t="board.t">Самые сладкие</div><ol id="lb"></ol></div>
@@ -831,7 +831,7 @@ document.getElementById('nojs').style.display = 'none';
     <ul class="help">
       <li class="kb"><span data-th="help.mouse"><b>Мышь</b>: куда смотрит пасть</span></li>
       <li class="kb"><span data-th="help.space"><b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее</span></li>
-      <li class="kb"><span data-th="help.shift"><b>Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти</span></li>
+      <li class="kb"><span data-th="help.shift"><b>E, Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти</span></li>
       <li class="tc"><span data-th="help.finger"><b>Води пальцем по экрану</b>: под ним появится джойстик</span></li>
       <li class="tc"><span data-th="help.kus"><b>«Кусь»</b>: рывок с укусом посильнее, можно держать</span></li>
       <li class="pd"><span data-th="help.pad1"><b>Левый стик</b>: плыть. <b>A</b> или <b>RT</b>: кусь, <b>B</b> или <b>LT</b>: язык</span></li>
@@ -1184,11 +1184,11 @@ const STR = {
   'sec.set': ['Настройки', 'Settings'],
   'sec.help': ['Как играть', 'How to play'],
   'help.sub': ['управление и советы', 'controls and tips'],
-  'help.mouse': ['<b>Мышь</b>: куда смотрит пасть', '<b>Mouse</b>: where the mouth looks'],
+  'help.mouse': ['<b>Мышь, WASD или стрелки</b>: куда плыть', '<b>Mouse, WASD or arrows</b>: where to swim'],
   'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Bite!”</b>: a dash with a stronger bite'],
   'help.shift': [
-    '<b>Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти',
-    '<b>Shift, right click or “Tongue”</b>: a sticky tongue pulls prey to your mouth',
+    '<b>E, Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти',
+    '<b>E, Shift, right click or “Tongue”</b>: a sticky tongue pulls prey to your mouth',
   ],
   'help.finger': ['<b>Води пальцем по экрану</b>: под ним появится джойстик', '<b>Drag a finger on the screen</b>: a joystick appears under it'],
   'help.kus': ['<b>«Кусь»</b>: рывок с укусом посильнее, можно держать', '<b>“Bite!”</b>: a dash with a stronger bite, you can hold it'],
@@ -2818,8 +2818,20 @@ function setPad(on) {
   }
 }
 function haptic(ms) {
-  // a tap in the hand on every bite, where the device allows it
+  // a tap in the hand on every bite, where the device allows it: the gamepad's rumble in pad mode, the app's own haptics
+  // (iPhone Safari has no navigator.vibrate), Telegram's, or the phone's vibration
   try {
+    if (padMode) {
+      const g = navigator.getGamepads && navigator.getGamepads()[pad.idx],
+        va = g && g.vibrationActuator;
+      if (va && va.playEffect) {
+        const k = Math.min(1, ms / 35);
+        va.playEffect('dual-rumble', { duration: Math.round(ms * 2.5), strongMagnitude: 0.6 * k, weakMagnitude: k }).catch(() => {});
+      }
+      return;
+    }
+    const nat = PLATFORM === 'app' && window.KUS_NATIVE;
+    if (nat && typeof nat.haptic === 'function') return void nat.haptic(ms > 20 ? 'heavy' : 'light');
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(ms > 20 ? 'heavy' : 'light');
     else if (touchMode && navigator.vibrate) navigator.vibrate(ms);
@@ -7358,6 +7370,14 @@ function update(dt) {
       player.tx = player.x + stick.vx * reach;
       player.ty = player.y + stick.vy * reach;
       if (input.dashHeld && player.dashCd <= 0) input.dash = true;
+    } else if (kb.on) {
+      // WASD or the arrows: eight ways at full stick, none held stops the candy
+      const kx = kb.r - kb.l,
+        ky = kb.d - kb.u,
+        km = Math.sqrt(kx * kx + ky * ky),
+        reach = km ? ((player.Rs * 1.1 + 40) * 1.6) / km : 0;
+      player.tx = player.x + kx * reach;
+      player.ty = player.y + ky * reach;
     } else {
       player.tx = player.x + (input.sx - W / 2) / cam.z;
       player.ty = player.y + (input.sy - H / 2) / cam.z;
@@ -11167,6 +11187,16 @@ function padScreens(rdt) {
 }
 
 // ---------- input ----------
+// WASD and the arrows steer like a stick pushed all the way; a mouse move hands control back to the mouse
+const kb = { on: false, u: 0, d: 0, l: 0, r: 0 };
+const KB_DIR = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
+function kbClear() {
+  kb.u = kb.d = kb.l = kb.r = 0;
+}
+addEventListener('keyup', (e) => {
+  if (KB_DIR[e.code]) kb[KB_DIR[e.code]] = 0;
+});
+addEventListener('blur', kbClear); // a key let go in another window never sends its keyup here
 function stickMove(e) {
   let dx = e.clientX - stick.bx,
     dy = e.clientY - stick.by,
@@ -11197,6 +11227,8 @@ function stickEnd(e) {
 cvs.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') {
     setTouch(false);
+    if (kb.on && Math.abs(e.movementX) + Math.abs(e.movementY) < 3) return; // a nudged desk is not a hand on the mouse
+    kb.on = false;
     if (padMode) return setPad(false); // the move that hands control back does not pull the candy yet
     input.sx = e.clientX;
     input.sy = e.clientY;
@@ -11298,6 +11330,13 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (KB_DIR[e.code] && state === 'play') {
+    e.preventDefault(); // the arrows would scroll a page that can
+    kb[KB_DIR[e.code]] = 1;
+    kb.on = true;
+    setTouch(false);
+    return;
+  }
   if (e.code === 'Space') {
     if (state === 'play') {
       e.preventDefault();
@@ -11306,7 +11345,8 @@ addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter' && state !== 'play' && !(e.target && e.target.tagName === 'BUTTON')) {
     e.preventDefault();
     startGame();
-  } else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && state === 'play') input.dodge = true;
+  } else if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && state === 'play')
+    input.dodge = true; // E as well: five quick Shifts open Sticky Keys on Windows
   else if (e.code === 'KeyM') toggleMute();
 });
 function toggleMute() {

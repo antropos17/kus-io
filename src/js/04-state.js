@@ -136,8 +136,20 @@ function setPad(on) {
   }
 }
 function haptic(ms) {
-  // a tap in the hand on every bite, where the device allows it
+  // a tap in the hand on every bite, where the device allows it: the gamepad's rumble in pad mode, the app's own haptics
+  // (iPhone Safari has no navigator.vibrate), Telegram's, or the phone's vibration
   try {
+    if (padMode) {
+      const g = navigator.getGamepads && navigator.getGamepads()[pad.idx],
+        va = g && g.vibrationActuator;
+      if (va && va.playEffect) {
+        const k = Math.min(1, ms / 35);
+        va.playEffect('dual-rumble', { duration: Math.round(ms * 2.5), strongMagnitude: 0.6 * k, weakMagnitude: k }).catch(() => {});
+      }
+      return;
+    }
+    const nat = PLATFORM === 'app' && window.KUS_NATIVE;
+    if (nat && typeof nat.haptic === 'function') return void nat.haptic(ms > 20 ? 'heavy' : 'light');
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(ms > 20 ? 'heavy' : 'light');
     else if (touchMode && navigator.vibrate) navigator.vibrate(ms);

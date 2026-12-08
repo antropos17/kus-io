@@ -623,6 +623,14 @@ function update(dt) {
       player.tx = player.x + stick.vx * reach;
       player.ty = player.y + stick.vy * reach;
       if (input.dashHeld && player.dashCd <= 0) input.dash = true;
+    } else if (kb.on) {
+      // WASD or the arrows: eight ways at full stick, none held stops the candy
+      const kx = kb.r - kb.l,
+        ky = kb.d - kb.u,
+        km = Math.sqrt(kx * kx + ky * ky),
+        reach = km ? ((player.Rs * 1.1 + 40) * 1.6) / km : 0;
+      player.tx = player.x + kx * reach;
+      player.ty = player.y + ky * reach;
     } else {
       player.tx = player.x + (input.sx - W / 2) / cam.z;
       player.ty = player.y + (input.sy - H / 2) / cam.z;
