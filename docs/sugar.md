@@ -20,7 +20,22 @@ Before missions paid sugar (build `2eecc9d`, autopilot, normal difficulty, a fre
 | 3 minutes, weak | 30 | 90 | 180 | 216 |
 | Candy of the day (32 different days) | 32 | 96 | 164 | 200 |
 
-Since then missions pay `MIS_SUGAR` × (1 + 0.6 × round) instead of a pattern and 15 sugar, so the income is higher than the table. **The catalog prices are not verified against 30 hours.** `PRICE_K` is 1 and `MIS_SUGAR` is 300, first guesses. A one-hour smoke run of the tool (2 chains) only showed that it works: it extrapolated 16-17 hours for the whole collection at `PRICE_K = 1`, which is not a measurement of 30 hours of play.
+Since then missions pay `MIS_SUGAR` × (1 + 0.6 × round) instead of a pattern and 15 sugar, so the income is much higher than the table.
+
+## The measurement of 8.12 (build `354d78f`): `PRICE_K = 2.8`
+
+`sugar-curve` on 4 chains × 15 hours, normal and weak autopilot (in the cloud, 4 cores: about 70 minutes each; the 8 × 35 run did not fit). Missions now pay as much as the runs themselves:
+
+| Autopilot | Sugar an hour (runs + missions + chest) | Missions an hour | Wardrobe at `PRICE_K = 1` | `PRICE_K` for 30 h | First purchase at 2.8 |
+|---|---|---|---|---|---|
+| normal | 14 200 + 14 600 + 1 700 = 30 500 | 10.3 (up to round 13) | 11.5 h (11.3-11.7) | 2.82 (27-33 h: 2.53-3.10) | 11.8 min (10.4-16.7) |
+| weak | 12 600 + 15 400 + 1 800 = 29 800 | 10.9 (up to round 14) | 11.8 h (11.6-11.9) | 2.72 (27-33 h: 2.45-3.01) | 15.5 min (14.5-28.6) |
+
+So `PRICE_K = 2.8`: the whole wardrobe costs 955 000 and takes about 30 hours (normal) and 31 (weak); the cheapest item (the bow) costs 5 500, the next purchases come every 15-25 minutes. The hours past 15 are extrapolated at the pace of each chain's last half (the tables mark it with *); income still grows slowly with the mission rounds (about 28 000 an hour in the first 3 hours, 33-35 000 in hours 12-15), so the real time may be 1-2 hours shorter, still inside 27-33.
+
+`MIS_SUGAR` stays 300. Raising it barely moves the first purchase (the first missions are finished after the first purchase is already near), it only shortens the long road: at 400 the fit is `PRICE_K` 3.28 with the same first purchase in minutes. The weak autopilot's first purchase is at the 15-minute edge; a cheaper first item would fix that, but the relative prices stay, so that is a design call, not a tuning one.
+
+`AD_SUGAR` and `PACKS` were scaled by the same 2.8 so they keep their meaning: an ad is 800 (about 1.5 minutes of play at ~520 a minute, as the shop design intended), the packs are 14 000, 42 000 and 112 000 (the same 1.5 %, 4.4 % and 11.7 % of the wardrobe as before; about 27 minutes, 1.4 hours and 3.7 hours of play). The packs' store prices are still not set.
 
 ## How to verify the prices: `tools/sugar-curve.mjs`
 
@@ -38,4 +53,4 @@ The full measurement is `OUT=normal.json node tools/sugar-curve.mjs 8 35 normal`
 
 There is no ×2 anywhere (decided 27.11), so one price list serves the web, the app and Steam. «Продолжить» (free once per free run in the app and Steam) makes a run longer but not richer per minute, so it does not move the hours. The tool's `X2=1` stays as an option for «what if every run paid double», without a build behind it.
 
-In the app the shop also pays `AD_SUGAR` (300, `02-tuning`) for a rewarded ad, up to `AD_DAY` (3) a day. That is income per day, not per hour of play, so `sugar-curve` does not see it: 900 a day shortens the road mostly for players who play little. `AD_SUGAR` and the pack sizes in `PACKS` (5 000, 15 000, 40 000) are first guesses, to be set together with the store prices before payments are configured.
+In the app the shop also pays `AD_SUGAR` (800, `02-tuning`) for a rewarded ad, up to `AD_DAY` (3) a day. That is income per day, not per hour of play, so `sugar-curve` does not see it: 900 a day shortens the road mostly for players who play little. `AD_SUGAR` and the pack sizes in `PACKS` (14 000, 42 000, 112 000) are the first guesses scaled by `PRICE_K`; set the store prices to match before payments are configured.

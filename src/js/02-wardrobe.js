@@ -1,12 +1,13 @@
 // The wardrobe: what can be bought with sugar, what it costs, what the player owns.
 // Top-level code here must not touch `sugar`, `M` or `chosenSkin` (later files): only functions do.
-// sugar packs of the app; the price is the store's, never written here; the sizes are a first guess
+// sugar packs of the app; the price is the store's, never written here; the sizes are the first guesses (5 000, 15 000, 40 000)
+// scaled by PRICE_K, so each still buys the same share of the wardrobe (docs/sugar.md)
 const PACKS = [
-  { id: 'sugar_s', sugar: 5000 },
-  { id: 'sugar_m', sugar: 15000 },
-  { id: 'sugar_l', sugar: 40000 },
+  { id: 'sugar_s', sugar: 14000 },
+  { id: 'sugar_m', sugar: 42000 },
+  { id: 'sugar_l', sugar: 112000 },
 ];
-const PRICE_K = 1; // one multiplier over every price, tuned against the measured income
+const PRICE_K = 2.8; // one multiplier over every price: 30 h of play for the whole wardrobe, measured by tools/sugar-curve.mjs (docs/sugar.md)
 // per slot: [id, base price] in the order shown; price 0 is free
 const WARDROBE = {
   hat: [['none', 0], ['bow', 2000], ['cap', 3000], ['chef', 5000], ['pompom', 6000], ['wreath', 8000], ['horns', 10000], ['tophat', 12000], ['witch', 15000], ['pirate', 17000], ['crown', 20000], ['halo', 30000]], // prettier-ignore
