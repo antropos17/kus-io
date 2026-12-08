@@ -5332,14 +5332,14 @@ test('native: the RevenueCat bridge lists prices, buys, says cancel and pending,
     // the shop's credit pays each of those once, however often the store lists them
     k.setSugar(0);
     const c1 = k.credit('sugar_l', 'old-1'), c2 = k.credit('sugar_l', 'old-1');
-    out.credit = [c1, c2, k.sugar].join();
+    out.credit = [c1, c2, k.sugar === k.PACKS.find((p) => p.id === 'sugar_l').sugar].join();
     out.calls = __plug.calls.filter((c) => !/consent|form|init|prep/.test(c)).join(' ');
     return out; })()`);
   assert(o.list === '[{"id":"sugar_s","price":"$7"},{"id":"sugar_m","price":"$7"}]', `prices: ${o.list}`);
   assert(o.ok === '{"status":"ok","tx":"tx-sugar_s"}', `a purchase: ${o.ok}`);
   assert(o.cancel === 'cancel' && o.pending === 'pending' && o.err === 'error', `statuses: ${JSON.stringify(o)}`);
   assert(o.got === 'sugar_l:old-1 sugar_m:late-2', `past and later purchases reach onPurchase: ${o.got}`);
-  assert(o.credit === 'true,false,40000', `credited once: ${o.credit}`);
+  assert(o.credit === 'true,false,true', `credited once: ${o.credit}`);
   assert(
     /^configure:goog_test products:NON_SUBSCRIPTION buy:sugar_s/.test(o.calls) && (o.calls.match(/configure/g) || []).length === 1,
     `calls: ${o.calls}`,
