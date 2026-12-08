@@ -121,6 +121,9 @@ const STR = {
   'set.fps': ['Счётчик кадров', 'Frame counter'],
   'set.fps0': ['Без счётчика кадров', 'No frame counter'],
   'set.fps1': ['Показывать FPS', 'Show FPS'],
+  'set.cap': ['Частота кадров', 'Frame rate'],
+  'set.cap0': ['Кадры без ограничения', 'Uncapped frames'],
+  'set.cap1': ['Не больше 60 кадров', '60 fps at most'],
   'pause.menu': ['Выйти в меню', 'Quit to menu'],
   // the menu, missions, admin panel and candy of the day built in JS
   'a.mute': ['Выключить звук', 'Mute'],

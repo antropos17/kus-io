@@ -538,7 +538,7 @@ body:not(.first) #menu .tag{display:none} /* the one line about the game is for 
 #menu .grp,#pause .grp{font:800 13px/1.2 var(--font);color:#7a5a49;margin:12px 0 6px}
 #menu .grp:first-child,#pause .grp:first-child{margin-top:2px}
 #menu #langSeg{margin-bottom:12px} /* the shared settings below start with a first-child heading (2px): keep the usual 12px after the language row */
-#fpsSeg{margin:8px 0 0}
+#fpsSeg,#capSeg{margin:8px 0 0}
 body:not(.touch) .tch{display:none} /* thumb-button settings mean nothing with a mouse (menu and pause) */
 body:not(.touch) #gfxSeg{margin-bottom:0}
 body:not(.touch) .tch+.grp{margin-top:2px}
@@ -926,6 +926,7 @@ document.getElementById('nojs').style.display = 'none';
     <div class="grp" data-t="set.gfx">Графика</div>
     <div class="seg3" id="gfxSeg"><button type="button" data-v="auto" data-t="set.auto">Авто</button><button type="button" data-v="low" data-t="set.low">Лёгкая</button><button type="button" data-v="high" data-t="set.high">Полная</button></div>
     <div class="seg2" id="fpsSeg" role="group" aria-label="Счётчик кадров" data-ta="set.fps"><button type="button" data-v="0" data-t="set.fps0">Без счётчика кадров</button><button type="button" data-v="1" data-t="set.fps1">Показывать FPS</button></div>
+    <div class="seg2" id="capSeg" role="group" aria-label="Частота кадров" data-ta="set.cap"><button type="button" data-v="0" data-t="set.cap0">Кадры без ограничения</button><button type="button" data-v="1" data-t="set.cap1">Не больше 60 кадров</button></div>
     </div>
     <button id="resume" class="btn" type="button" data-t="btn.resume">Продолжить</button>
     <button id="pAdmin" class="btn2" type="button" data-t="adm.title">Админ-панель</button>
@@ -1248,6 +1249,9 @@ const STR = {
   'set.fps': ['Счётчик кадров', 'Frame counter'],
   'set.fps0': ['Без счётчика кадров', 'No frame counter'],
   'set.fps1': ['Показывать FPS', 'Show FPS'],
+  'set.cap': ['Частота кадров', 'Frame rate'],
+  'set.cap0': ['Кадры без ограничения', 'Uncapped frames'],
+  'set.cap1': ['Не больше 60 кадров', '60 fps at most'],
   'pause.menu': ['Выйти в меню', 'Quit to menu'],
   // the menu, missions, admin panel and candy of the day built in JS
   'a.mute': ['Выключить звук', 'Mute'],
@@ -2706,7 +2710,7 @@ let mode = 'free',
   prevBest3 = 0,
   lastFx = '';
 let run = runRecord(0); // the run's record (10-run): totals across lives in the timed mode, its missions, its payout
-const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
+const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false, cap: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
 const DIFFS = {
   // start mass, how eagerly bots go for you, seconds between lucky escapes (0 = none), your speed edge, how long a bot keeps chasing
   easy: { start: 55, hunt: 0.5, grace: 7, speed: 1.12, chase: 2.5 },
@@ -11973,6 +11977,7 @@ function applySet() {
   for (const b of $('sizeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.v === SET.bs));
   for (const b of $('gfxSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === SET.gfx));
   for (const b of $('fpsSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.fps));
+  for (const b of $('capSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.cap));
   if (!SET.fps) $('fpsTag').textContent = '';
   if (SET.gfx === 'low') {
     lod = 2;
@@ -12061,6 +12066,12 @@ $('fpsSeg').addEventListener('click', (e) => {
   SET.fps = t.dataset.v === '1';
   applySet();
 });
+$('capSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  SET.cap = b.dataset.v === '1';
+  applySet();
+});
 $('diffSeg').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -12079,6 +12090,7 @@ document.addEventListener('visibilitychange', () => {
     openPause();
   }
 }); // switching apps must not get you eaten
+addEventListener('blur', openPause); // a window that loses focus but stays visible (alt-tab, a click on another monitor) pauses too
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
 // this page's own address on the web unless it is opened from disk or inside a preview
 function shareBase() {
@@ -12818,11 +12830,15 @@ const tick = new Float32Array(15).fill(1 / 60),
   tickS = new Float32Array(15);
 let tickI = 0,
   fp = 1 / 60,
-  liteLod = -1;
+  liteLod = -1,
+  drawnAt = -1e9; // when the canvas was last drawn
 function frame(now) {
+  // «Не больше 60 кадров»: on a faster display (120 Hz, 144 Hz) the ticks that come too soon are skipped whole. Movement goes
+  // by dt, so the game plays the same; the phone does half the work
+  if (SET.cap && now - last < 1000 / 60 - 4) return requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
   last = now;
-  adapt(raw);
+  if (!paused) adapt(raw); // a pause says nothing about the cost of a frame of play
   if (lod !== liteLod) {
     // less detail also stops the HUD's endless animations: while the canvas draws every frame the page restyles each running one
     liteLod = lod;
@@ -12853,6 +12869,9 @@ function frame(now) {
     }
     update(dt * sc);
   } // swallowing someone whole: time dips and flows back, never stops
+  // in a pause the world stands still: 15 redraws a second keep a resize right, the other ticks draw nothing (the pad is still read every tick)
+  if (paused && now - drawnAt < 1000 / 15 - 4) return requestAnimationFrame(frame);
+  drawnAt = now;
   render();
   const wk = performance.now() - w0;
   workAcc += wk;
@@ -12916,6 +12935,7 @@ function start(data) {
     if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
     if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
     SET.fps = st.fps === true;
+    SET.cap = st.cap === true;
     const dv = localStorage.getItem('kus.diff');
     if (DIFFS[dv]) diff = dv;
     const sn = JSON.parse(localStorage.getItem('kus.seen') || '{}');

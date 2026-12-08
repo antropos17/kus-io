@@ -28,7 +28,7 @@ let mode = 'free',
   prevBest3 = 0,
   lastFx = '';
 let run = runRecord(0); // the run's record (10-run): totals across lives in the timed mode, its missions, its payout
-const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
+const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false, cap: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
 const DIFFS = {
   // start mass, how eagerly bots go for you, seconds between lucky escapes (0 = none), your speed edge, how long a bot keeps chasing
   easy: { start: 55, hunt: 0.5, grace: 7, speed: 1.12, chase: 2.5 },
