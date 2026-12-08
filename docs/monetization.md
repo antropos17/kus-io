@@ -20,8 +20,8 @@ Then run `npm run android` and build in Android Studio.
 
 ## Store set-up the code expects
 
-- **Products:** three consumable in-app products with the ids `sugar_s`, `sugar_m` and `sugar_l` (`PACKS` in `src/js/02-wardrobe.js` gives 5 000, 15 000 and 40 000 sugar). Create them in Play Console and App Store Connect, then add them to RevenueCat as non-subscription products. The price shown in the game always comes from the store.
-- **AdMob:** turn on the GDPR and US-states messages under Privacy & messaging, so the UMP form has something to show. Rewarded ads are limited to `AD_DAY` (3) a day for `AD_SUGAR` (300) each, and play only from the menu's shop.
+- **Products:** three consumable in-app products with the ids `sugar_s`, `sugar_m` and `sugar_l` (`PACKS` in `src/js/02-wardrobe.js` gives 14 000, 42 000 and 112 000 sugar). Create them in Play Console and App Store Connect, then add them to RevenueCat as non-subscription products. The price shown in the game always comes from the store.
+- **AdMob:** turn on the GDPR and US-states messages under Privacy & messaging, so the UMP form has something to show. Rewarded ads are limited to `AD_DAY` (3) a day for `AD_SUGAR` (800) each, and play only from the menu's shop.
 - **Content rating:** ads are requested with `maxAdContentRating: 'Teen'`, to match the 13+ audience.
 
 ## How the money paths behave
