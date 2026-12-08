@@ -476,6 +476,9 @@ const STR = {
   ],
   'share.free': [(s) => `Я набрал ${s} в КУСЬ.io. Побей!`, (s) => `I scored ${s} in BITE.io. Beat it!`],
   brand: ['КУСЬ.io', 'BITE.io'],
+  // the studio splash on its first frame, when the browser plays sound only after a tap (00-intro): .t on touch, .c with a mouse
+  'intro.tap': ['Нажми, чтобы начать', 'Tap to start'],
+  'intro.click': ['Нажми, чтобы начать', 'Click to start'],
   'share.copied': ['Ссылка скопирована', 'Link copied'],
   'share.win': [
     (m) => `Я съел Большой Торт в КУСЬ.io за ${m}. Сможешь быстрее?`,

@@ -86,7 +86,7 @@ test('boot: menu and a new game start without errors (desktop and phone)', async
   }
 });
 
-test('intro: the loading screen goes at once; the Dopaminica splash plays once a session; a tap, a key or its end leaves the menu; reduced motion and tests skip it', async () => {
+test('intro: the loading screen goes at once; the Dopaminica splash plays once a session, with sound; where sound needs a tap it waits on its first frame with «Нажми»; a tap, a key or its end leaves the menu; reduced motion and tests skip it', async () => {
   // an automated browser skips it unless the address has ?intro=1, so the other tests never meet it
   const g = await open({ play: false });
   assert(await g.page.evaluate(() => document.getElementById('intro') === null), 'the splash showed in an automated browser');
@@ -100,17 +100,26 @@ test('intro: the loading screen goes at once; the Dopaminica splash plays once a
   const state = (page) =>
     page.evaluate(() => {
       const el = document.getElementById('intro'),
-        v = el && el.querySelector('video:not(.fill)');
+        v = el && el.querySelector('video:not(.fill)'),
+        hint = el && el.querySelector('.tap');
       return {
         el: !!el,
-        out: !!el && el.className === 'out',
+        cls: el ? el.className : null,
         t: v ? v.currentTime : -1,
+        paused: v ? v.paused : null,
+        muted: v ? v.muted : null,
+        hint: hint && getComputedStyle(hint).display !== 'none' ? hint.innerText.trim() : '',
         menu: !document.getElementById('menu').classList.contains('hidden'),
         run: window.__kus.state,
         seen: sessionStorage.getItem('kus.intro'),
       };
     });
-  for (const [how, w, h, touch] of [['tap', 390, 844, true], ['key', 1280, 800, false], ['end', 844, 390, true]]) {
+  // the test browser allows sound without a tap (--autoplay-policy): the splash plays at once, with sound
+  for (const [how, w, h, touch] of [
+    ['tap', 390, 844, true],
+    ['key', 1280, 800, false],
+    ['end', 844, 390, true],
+  ]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: 'ru-RU' });
     const page = await ctx.newPage();
     const errors = [];
@@ -118,13 +127,65 @@ test('intro: the loading screen goes at once; the Dopaminica splash plays once a
     await page.goto(URL + '?intro=1');
     await page.waitForTimeout(900);
     const s0 = await state(page);
-    assert(s0.el && !s0.out && s0.t > 0.2 && s0.seen === null, `${how}: the splash should be playing: ${JSON.stringify(s0)}`);
+    assert(
+      s0.el && s0.cls === '' && s0.t > 0.2 && !s0.muted && !s0.hint && s0.seen === null,
+      `${how}: the splash should be playing with sound: ${JSON.stringify(s0)}`,
+    );
     if (how === 'tap') await page.tap('#intro');
     if (how === 'key') await page.keyboard.press('Enter'); // Enter on the menu would start a run: the splash takes it
     await page.waitForTimeout(how === 'end' ? 5200 : 700);
     const s1 = await state(page);
     assert(!s1.el && s1.menu && s1.run !== 'play' && s1.seen === '1', `${how}: the splash should be gone and the menu up: ${JSON.stringify(s1)}`);
     assert(errors.length === 0, `${how}: ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  // a browser that plays sound only after a gesture (an iPhone, a first visit in Chrome): unmuted play() is refused until a tap or a key
+  const refuse = () => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.muted && !(navigator.userActivation && navigator.userActivation.isActive))
+        return Promise.reject(new DOMException('sound needs a tap first', 'NotAllowedError'));
+      return play.call(this);
+    };
+  };
+  for (const [how, w, h, touch, locale, text] of [
+    ['tap', 390, 844, true, 'ru-RU', 'Нажми, чтобы начать'],
+    ['key', 1280, 800, false, 'en-US', 'Click to start'],
+    ['tap', 844, 390, true, 'en-US', 'Tap to start'],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale });
+    await ctx.addInitScript(refuse);
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(URL + '?intro=1');
+    await page.waitForTimeout(900);
+    const s0 = await state(page);
+    assert(
+      s0.el && s0.cls === 'wait' && s0.paused && s0.t < 0.1 && s0.hint === text,
+      `gate ${how} ${w}x${h}: the first frame and «${text}» should wait for a tap: ${JSON.stringify(s0)}`,
+    );
+    const box = await page.evaluate(() => {
+      const r = document.querySelector('#intro .tap b').getBoundingClientRect();
+      return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: innerWidth, h: innerHeight };
+    });
+    assert(box.l >= 0 && box.r <= box.w && box.t >= 0 && box.b <= box.h, `gate ${w}x${h}: the hint leaves the screen: ${JSON.stringify(box)}`);
+    await page.waitForTimeout(2600); // the «never started» watchdog must not end a splash that waits for a tap
+    assert((await state(page)).cls === 'wait', `gate ${how}: the splash stopped waiting by itself`);
+    if (how === 'tap') await page.tap('#intro');
+    else await page.keyboard.press('Enter'); // starts the splash, not a run
+    await page.waitForTimeout(900);
+    const s1 = await state(page);
+    assert(
+      s1.el && s1.cls === '' && !s1.paused && !s1.muted && s1.t > 0.2 && !s1.hint && s1.run !== 'play',
+      `gate ${how}: the gesture should start it with sound: ${JSON.stringify(s1)}`,
+    );
+    if (how === 'tap') await page.tap('#intro');
+    else await page.keyboard.press('Escape');
+    await page.waitForTimeout(700);
+    const s2 = await state(page);
+    assert(!s2.el && s2.menu && s2.run !== 'play' && s2.seen === '1', `gate ${how}: a second press should skip to the menu: ${JSON.stringify(s2)}`);
+    assert(errors.length === 0, `gate ${how}: ${errors.join(' | ')}`);
     await ctx.close();
   }
   const r = await open({ play: false, reducedMotion: 'reduce' });
@@ -3515,8 +3576,10 @@ test('lang: phone language picks ru or en; a saved choice wins; junk and blocked
 });
 
 test('lang: the settings switch saves the choice and reloads; not on the pause card; a challenge link survives', async () => {
-  const g = await open({ returning: true, play: false });
-  await g.page.goto(URL + '?c=143&n=' + encodeURIComponent('Сеня'));
+  // served over https, not file://: headless Chrome reloads a file:// page in a new process that can miss the last
+  // writes to localStorage (the switch, and anything else written since the page opened), 1 run in 3 here
+  const g = await open({ returning: true, play: false, origin: 'https://kus.test' });
+  await g.page.goto('https://kus.test/?c=143&n=' + encodeURIComponent('Сеня'));
   await g.page.waitForTimeout(500);
   await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
   await g.page.waitForTimeout(400); // let the section finish opening and scrolling before the tap

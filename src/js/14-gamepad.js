@@ -47,7 +47,7 @@ function padPoll(rdt) {
     pad.now[i] = !!x && (i === 6 || i === 7 ? x.value > PAD.trig : !!x.pressed || x.value > PAD.trig);
   }
   if (intro.up()) {
-    if (pad.now.some((on, i) => on && !pad.prev[i])) intro.end(); // a press skips the studio splash and does nothing else
+    if (pad.now.some((on, i) => on && !pad.prev[i])) intro.press(); // a press starts or skips the studio splash and does nothing else
     return;
   }
   const ax = +g.axes[0] || 0,
