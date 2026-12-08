@@ -9,13 +9,14 @@
 //                                           opens on the very frame the splash video starts from (no text, one for both languages)
 //   play-512.png         512, no alpha      the Google Play listing icon
 //   kus.ico              16…256             Windows: the desktop build's window, taskbar and Steam client icon
-// The page's own tab icon is still drawIcon (17-boot): small, vector and inside the one file.
+// and in src/index.html, inside the one file: the tab icon (64, <link rel="icon">) and the «Add to Home Screen» icon
+// (180, <link rel="apple-touch-icon">), the same picture as palette PNGs of 256 colours.
 // Uses the installed Chrome (CHROME=/path overrides it).
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { truePng, ico } from './png.mjs';
+import { truePng, ico, indexedPng } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'store');
@@ -147,6 +148,25 @@ for (const n of sizes) images.push({ size: n, png: truePng(await draw(n, 'icon')
 const file = ico(images);
 write('kus.ico', file);
 console.log(`store/kus.ico ${sizes.join(', ')}, ${Math.round(file.length / 1024)} KB`);
+
+// the page's own icons: two <link> lines in the template's <head>, replaced in place (npm run build then inlines nothing
+// more: the template keeps them as they are)
+const tpl = join(root, 'src/index.html');
+let html = readFileSync(tpl, 'utf8');
+const links = [];
+for (const [rel, n] of [
+  ['icon', 64],
+  ['apple-touch-icon', 180],
+]) {
+  const png = indexedPng(await draw(n, 'icon'), n, n, 256);
+  links.push(`<link rel="${rel}" type="image/png" sizes="${n}x${n}" href="data:image/png;base64,${png.toString('base64')}">`);
+  console.log(`src/index.html <link rel="${rel}"> ${n}x${n}, ${Math.round(png.length / 1024)} KB`);
+}
+const old = /<link rel="icon"[^>]*>\n(?:<link rel="apple-touch-icon"[^>]*>\n)?/;
+if (!old.test(html)) throw new Error('src/index.html: no <link rel="icon"> line to replace');
+if (errors.length) throw new Error(`page errors, src/index.html not written: ${errors.join(' | ')}`);
+html = html.replace(old, links.join('\n') + '\n');
+writeFileSync(tpl, html);
 
 await browser.close();
 process.exit(0); // the Chrome pipe can keep node waiting after close
