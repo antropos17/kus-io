@@ -1,21 +1,24 @@
 // ---------- language ----------
-// The game speaks Russian or English. The saved choice (kus.lang) wins over the phone's language; ru, be and kk phones get Russian.
+// The game speaks Russian (КУСЬ.io) or English (BITE.io). The saved choice (kus.lang) wins, then the link's ?lang=, then the
+// phone's language: ru, be and kk phones get Russian.
 // Switching reloads the page, so everything is drawn once in one language and nothing needs re-rendering.
 const LANG = (() => {
   try {
     const s = localStorage.getItem('kus.lang');
     if (s === 'ru' || s === 'en') return s;
   } catch (e) {}
+  const q = /[?&]lang=(ru|en)(?:&|#|$)/.exec(location.search); // the English page en/ sends players here with ?lang=en
+  if (q) return q[1];
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
   return ['ru', 'be', 'kk'].includes(nav.split('-')[0].toLowerCase()) ? 'ru' : 'en';
 })();
 // key → [Russian, English]; a value is a string or a function of the arguments t() gets (templates, numbers)
 const STR = {
-  title: ['КУСЬ.io — мягкие конфеты кусают друг друга', 'KUS.io — soft candies bite each other'],
+  title: ['КУСЬ.io — мягкие конфеты кусают друг друга', 'BITE.io — soft candies bite each other'],
   'set.lang': ['Язык', 'Language'],
-  'dash.low': ['ещё кусь!', 'one more Kusь!'],
+  'dash.low': ['ещё кусь!', 'one more bite!'],
   'dif.fixed': [': в конфете дня обычная', ': normal in the Candy of the Day'],
-  defName: ['Кусака', 'Kusaka'], // the name of a player who typed none; never saved, so it follows the language
+  defName: ['Кусака', 'Biter'], // the name of a player who typed none; never saved, so it follows the language
   friend: ['Друг', 'Friend'], // a challenge link without a name
   // the page markup (data-t, data-th, data-ta, data-tt, data-tp in src/index.html)
   'a.field': ['Игровое поле', 'Game field'],
@@ -23,13 +26,13 @@ const STR = {
   pause: ['Пауза', 'Pause'],
   'pause.tip': ['Пауза (Esc)', 'Pause (Esc)'],
   'a.dash': ['Рывок с укусом', 'Dash and bite'],
-  'btn.kus': ['Кусь', 'Kusь!'],
+  'btn.kus': ['Кусь', 'Bite!'],
   'btn.space': ['пробел', 'space'],
   'a.tongue': ['Язык-присоска', 'Sticky tongue'],
   'btn.tongue': ['Язык', 'Tongue'],
   'board.t': ['Самые сладкие', 'Sweetest'],
   'mute.tip': ['Звук (M)', 'Sound (M)'],
-  logo: ['КУСЬ<span>.io</span>', 'KUS<span>.io</span>'],
+  logo: ['КУСЬ<span>.io</span>', 'BITE<span>.io</span>'],
   'menu.tag': ['Откусывай куски от других конфет и расти.', 'Bite pieces off other candies and grow.'],
   'nick.ph': ['Твоё имя', 'Your name'],
   'a.nick': ['Имя', 'Name'],
@@ -54,13 +57,13 @@ const STR = {
   'sec.help': ['Как играть', 'How to play'],
   'help.sub': ['управление и советы', 'controls and tips'],
   'help.mouse': ['<b>Мышь</b>: куда смотрит пасть', '<b>Mouse</b>: where the mouth looks'],
-  'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Kusь!”</b>: a dash with a stronger bite'],
+  'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Bite!”</b>: a dash with a stronger bite'],
   'help.shift': [
     '<b>Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти',
     '<b>Shift, right click or “Tongue”</b>: a sticky tongue pulls prey to your mouth',
   ],
   'help.finger': ['<b>Води пальцем по экрану</b>: под ним появится джойстик', '<b>Drag a finger on the screen</b>: a joystick appears under it'],
-  'help.kus': ['<b>«Кусь»</b>: рывок с укусом посильнее, можно держать', '<b>“Kusь!”</b>: a dash with a stronger bite, you can hold it'],
+  'help.kus': ['<b>«Кусь»</b>: рывок с укусом посильнее, можно держать', '<b>“Bite!”</b>: a dash with a stronger bite, you can hold it'],
   'help.pad1': [
     '<b>Левый стик</b>: плыть. <b>A</b> или <b>RT</b>: кусь, <b>B</b> или <b>LT</b>: язык',
     '<b>Left stick</b>: swim. <b>A</b> or <b>RT</b>: bite, <b>B</b> or <b>LT</b>: tongue',
@@ -99,7 +102,7 @@ const STR = {
   'st.time': ['время в игре', 'time played'],
   'sweet.round': ['сахара за раунд', 'sugar this round'],
   'a.chest': ['Три конфеты', 'Three candies'],
-  'over.again': ['Ещё кусь', 'One more Kusь'],
+  'over.again': ['Ещё кусь', 'One more bite'],
   'over.chal': ['Бросить вызов другу', 'Challenge a friend'],
   'over.menu': ['В меню', 'Menu'],
   'a.chalLink': ['Ссылка-вызов', 'Challenge link'],
@@ -199,7 +202,7 @@ const STR = {
   'act.4': ['Мелочь вокруг', 'Small fry around'],
   'act.5': ['Гигант рядом', 'A giant nearby'],
   'act.6': ['Гора посыпки', 'A heap of sprinkles'],
-  'act.7': ['Кусь по округе', 'Kusь all around'],
+  'act.7': ['Кусь по округе', 'Bites all around'],
   'act.8': ['Съесть всех рядом', 'Eat everyone near'],
   'act.9': ['Ёж рядом', 'A hedgehog nearby'],
   'act.10': ['Стая пираний', 'A piranha pack'],
@@ -321,8 +324,8 @@ const STR = {
   'chest.odds': ['Каждая карта — 1 из 3: ×1, ×2, ×5', 'Each card is 1 in 3: ×1, ×2, ×5'],
   'chest.got': [(n) => `+${n} сахара`, (n) => `+${n} sugar`],
   'mis.head': ['Задания: за каждое сахар', 'Missions: sugar for each'],
-  'tip.touchL': ['Справа води пальцем, слева <b>Кусь</b> и <b>Язык</b>', 'Drag on the right, <b>Kusь!</b> and <b>Tongue</b> on the left'],
-  'tip.touchR': ['Слева води пальцем, справа <b>Кусь</b> и <b>Язык</b>', 'Drag on the left, <b>Kusь!</b> and <b>Tongue</b> on the right'],
+  'tip.touchL': ['Справа води пальцем, слева <b>Кусь</b> и <b>Язык</b>', 'Drag on the right, <b>Bite!</b> and <b>Tongue</b> on the left'],
+  'tip.touchR': ['Слева води пальцем, справа <b>Кусь</b> и <b>Язык</b>', 'Drag on the left, <b>Bite!</b> and <b>Tongue</b> on the right'],
   'tip.colorsT': ['<b>Красный</b> контур съест тебя, <b>зелёного</b> съешь ты', 'A <b>red</b> outline will eat you, a <b>green</b> one you can eat'],
   'tip.pad': ['<b>Левый стик</b>: плыви, пасть смотрит, куда плывёшь', '<b>Left stick</b>: swim, the mouth looks where you go'],
   'tip.mouse': ['Веди мышью: пасть смотрит на курсор', 'Move the mouse: the mouth looks at the cursor'],
@@ -340,7 +343,7 @@ const STR = {
   shift1: ['Первая смена', 'First shift'],
   'who.daily': [(n) => `Конфета дня «${n}»`, (n) => `Candy of the Day “${n}”`],
   'who.t3': ['Три минуты позади. В зачёт идёт самая большая масса.', 'Three minutes are up. Your biggest mass is the score.'],
-  'who.killer': [(n) => `Последний кусь: ${n}`, (n) => `Last Kusь: ${n}`],
+  'who.killer': [(n) => `Последний кусь: ${n}`, (n) => `Last bite: ${n}`],
   'who.torn': ['Тебя растащили по кусочкам', 'You were torn to pieces'],
   'st.deaths': ['раз тебя съели', 'times eaten'],
   'best.cheatDay': ['С читами результат дня и задания не засчитаны', "With cheats, the day's score and missions do not count"],
@@ -374,7 +377,7 @@ const STR = {
   ],
   'tip.biteT': [
     'Дотянись пастью до <b>зелёной</b> конфеты, укус сам. <b>Кусь</b>: рывок с укусом',
-    'Reach a <b>green</b> candy with your mouth, it bites by itself. <b>Kusь!</b>: dash and bite',
+    'Reach a <b>green</b> candy with your mouth, it bites by itself. <b>Bite!</b>: dash and bite',
   ],
   'tip.biteP': [
     'Дотянись пастью до <b>зелёной</b> конфеты, укус сам. <b>A</b>: рывок с укусом',
@@ -420,7 +423,7 @@ const STR = {
     (n) => `<b>Смена ${n}</b>: пираньи, дождь и торт по кругу, быстрее. Торт сильнее`,
     (n) => `<b>Shift ${n}</b>: piranhas, rain and cake again, faster. The cake is stronger`,
   ],
-  'w.2': ['Кусь-кусь!', 'Kusь-kusь!'],
+  'w.2': ['Кусь-кусь!', 'Bite-bite!'],
   'w.3': ['Ням!', 'Yum!'],
   'w.5': ['Хрум-хрум!', 'Crunch!'],
   'w.7': ['Обжора!', 'Nom-nom!'],
@@ -443,7 +446,7 @@ const STR = {
   'float.free': ['вырвался!', 'broke free!'],
   'float.wound': ['в ранку!', 'into the wound!'],
   'float.weak': ['слабое место!', 'weak spot!'],
-  'float.king': ['кусь лидера!', 'Kusь the leader!'],
+  'float.king': ['кусь лидера!', 'Bite the leader!'],
   'float.dash': ['с разбегу!', 'lunge!'],
   'float.yum': ['ням! ', 'yum! '],
   'stick.hint': ['води пальцем', 'drag your finger'],
@@ -469,14 +472,14 @@ const STR = {
   'chal.dayOf': [(k) => `конфета за ${k}`, (k) => `the candy of ${k}`],
   'share.daily': [
     (d, s) => `КУСЬ.io, конфета дня «${d}»: у меня ${s}. Побей до полуночи`,
-    (d, s) => `KUS.io, Candy of the Day “${d}”: I scored ${s}. Beat it before midnight`,
+    (d, s) => `BITE.io, Candy of the Day “${d}”: I scored ${s}. Beat it before midnight`,
   ],
-  'share.free': [(s) => `Я набрал ${s} в КУСЬ.io. Побей!`, (s) => `I scored ${s} in KUS.io. Beat it!`],
-  brand: ['КУСЬ.io', 'KUS.io'],
+  'share.free': [(s) => `Я набрал ${s} в КУСЬ.io. Побей!`, (s) => `I scored ${s} in BITE.io. Beat it!`],
+  brand: ['КУСЬ.io', 'BITE.io'],
   'share.copied': ['Ссылка скопирована', 'Link copied'],
   'share.win': [
     (m) => `Я съел Большой Торт в КУСЬ.io за ${m}. Сможешь быстрее?`,
-    (m) => `I ate the Big Cake in KUS.io in ${m}. Can you do it faster?`,
+    (m) => `I ate the Big Cake in BITE.io in ${m}. Can you do it faster?`,
   ],
   'share.copied2': ['Скопировано', 'Copied'],
   // album rows by id (ALBUM_ROWS)
@@ -496,7 +499,7 @@ function t(key, ...args) {
   const v = e[LANG === 'en' ? 1 : 0];
   return typeof v === 'function' ? v(...args) : v;
 }
-const isDefName = (s) => s === STR.defName[0] || s === STR.defName[1];
+const isDefName = (s) => s === STR.defName[0] || s === STR.defName[1] || s === 'Kusaka'; // Kusaka: the English default before BITE.io, in old links
 // candy names are save keys (album, tools, tests) and stay Russian; the screen shows them through nameOf
 const EN_NAMES = {
   // bots (BOT_NAMES)

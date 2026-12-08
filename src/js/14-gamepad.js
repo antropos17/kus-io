@@ -46,6 +46,10 @@ function padPoll(rdt) {
     // a trigger counts past half way; other buttons by their own pressed flag
     pad.now[i] = !!x && (i === 6 || i === 7 ? x.value > PAD.trig : !!x.pressed || x.value > PAD.trig);
   }
+  if (intro.up()) {
+    if (pad.now.some((on, i) => on && !pad.prev[i])) intro.end(); // a press skips the studio splash and does nothing else
+    return;
+  }
   const ax = +g.axes[0] || 0,
     ay = +g.axes[1] || 0,
     m = Math.hypot(ax, ay),

@@ -86,6 +86,48 @@ test('boot: menu and a new game start without errors (desktop and phone)', async
   }
 });
 
+test('intro: the Dopaminica splash plays once a session; a tap, a key or its end leaves the menu; reduced motion and tests skip it', async () => {
+  // an automated browser skips it unless the address has ?intro=1, so the other tests never meet it
+  const g = await open({ play: false });
+  assert(await g.page.evaluate(() => document.getElementById('intro') === null), 'the splash showed in an automated browser');
+  await g.close();
+  const state = (page) =>
+    page.evaluate(() => {
+      const el = document.getElementById('intro'),
+        v = el && el.querySelector('video:not(.fill)');
+      return {
+        el: !!el,
+        out: !!el && el.className === 'out',
+        t: v ? v.currentTime : -1,
+        menu: !document.getElementById('menu').classList.contains('hidden'),
+        run: window.__kus.state,
+        seen: sessionStorage.getItem('kus.intro'),
+      };
+    });
+  for (const [how, w, h, touch] of [['tap', 390, 844, true], ['key', 1280, 800, false], ['end', 844, 390, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: 'ru-RU' });
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto(URL + '?intro=1');
+    await page.waitForTimeout(900);
+    const s0 = await state(page);
+    assert(s0.el && !s0.out && s0.t > 0.2 && s0.seen === null, `${how}: the splash should be playing: ${JSON.stringify(s0)}`);
+    if (how === 'tap') await page.tap('#intro');
+    if (how === 'key') await page.keyboard.press('Enter'); // Enter on the menu would start a run: the splash takes it
+    await page.waitForTimeout(how === 'end' ? 5200 : 700);
+    const s1 = await state(page);
+    assert(!s1.el && s1.menu && s1.run !== 'play' && s1.seen === '1', `${how}: the splash should be gone and the menu up: ${JSON.stringify(s1)}`);
+    assert(errors.length === 0, `${how}: ${errors.join(' | ')}`);
+    await ctx.close();
+  }
+  const r = await open({ play: false, reducedMotion: 'reduce' });
+  await r.page.goto(URL + '?intro=1');
+  await r.page.waitForTimeout(300);
+  assert(await r.page.evaluate(() => document.getElementById('intro') === null), 'reduced motion should skip the splash');
+  await r.close();
+});
+
 test('first visit: short menu fits 360x640, one tap plays, a snack waits; full menu after a finished run', async () => {
   for (const locale of ['ru-RU', 'en-US'])
     try {
@@ -124,7 +166,7 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
         };
       });
       assert(
-        p.state === 'play' && p.name === (locale === 'en-US' ? 'Kusaka' : 'Кусака'),
+        p.state === 'play' && p.name === (locale === 'en-US' ? 'Biter' : 'Кусака'),
         `Play with an empty name: state ${p.state}, name ${p.name}`,
       );
       assert(p.diff === 'normal' && p.mode === 'free', `first run must be normal and free, got ${p.diff}/${p.mode}`);
@@ -3098,7 +3140,7 @@ test('sakuga bite: the hit grows with the streak, juice, stains from ×2, fallin
   // English: the same word in English, in capitals
   const e = await open({ locale: 'en-US' });
   const w = await e.page.evaluate(`(() => { ${QUIET} ${SAK} return [bite(1, { dash: true }).words, bite(1, { g: 100 }).words]; })()`);
-  assert(S(w) === S([['LUNGE!'], ['KUSЬ THE LEADER!']]), `English words: ${S(w)}`);
+  assert(S(w) === S([['LUNGE!'], ['BITE THE LEADER!']]), `English words: ${S(w)}`);
   assert(e.errors.length === 0, e.errors.join(' | '));
   await e.close();
 });
@@ -3447,7 +3489,7 @@ test('lang: phone language picks ru or en; a saved choice wins; junk and blocked
     be = await pick('be-BY'),
     kk = await pick('kk-KZ'),
     de = await pick('de-DE');
-  assert(en.lang === 'en' && en.html === 'en' && en.title.startsWith('KUS.io'), `en-US: ${JSON.stringify(en)}`);
+  assert(en.lang === 'en' && en.html === 'en' && en.title.startsWith('BITE.io'), `en-US: ${JSON.stringify(en)}`);
   assert(ru.lang === 'ru' && ru.html === 'ru' && ru.title.startsWith('КУСЬ.io'), `ru-RU: ${JSON.stringify(ru)}`);
   assert(be.lang === 'ru' && kk.lang === 'ru' && de.lang === 'en', `be ${be.lang}, kk ${kk.lang}, de ${de.lang}`);
   const saved = await pick('ru-RU', () => localStorage.setItem('kus.lang', 'en'));
@@ -3509,11 +3551,11 @@ test('lang: a saved default name follows the language and is not saved again', a
   await page.waitForTimeout(500);
   const pre = await page.evaluate(() => ({ field: document.getElementById('nick').value, chal: document.getElementById('chal').textContent }));
   assert(pre.field === '', `the field shows a saved default: "${pre.field}"`);
-  assert(!/Кусака/.test(pre.chal) && /Kusaka/.test(pre.chal), `the challenge banner: "${pre.chal}"`);
+  assert(!/Кусака/.test(pre.chal) && /Biter/.test(pre.chal), `the challenge banner: "${pre.chal}"`);
   await page.click('#play');
   await page.waitForTimeout(300);
   const p = await page.evaluate(() => ({ name: window.__kus.player.name, saved: localStorage.getItem('kus.name') }));
-  assert(p.name === 'Kusaka' && !p.saved, `player ${p.name}, saved "${p.saved}"`);
+  assert(p.name === 'Biter' && !p.saved, `player ${p.name}, saved "${p.saved}"`);
   await ctx.close();
 });
 
@@ -3552,9 +3594,9 @@ test('lang: names are English on screen, the album still counts by the Russian k
   await g.close();
 });
 
-// visible Russian left on the page: text, aria-label, title, placeholder, CSS content; 'Kusь' is the brand and allowed
+// visible Russian left on the page: text, aria-label, title, placeholder, CSS content (the English name is BITE.io, no Kusь)
 const CYR = `(() => {
-  const out = new Set(), cyr = /[А-Яа-яЁё]/, strip = (s) => (s || '').replace(/kusь/gi, '');
+  const out = new Set(), cyr = /[А-Яа-яЁё]/, strip = (s) => s || '';
   const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   for (const e of document.querySelectorAll('body *')) {
     if (e.tagName === 'SCRIPT' || e.tagName === 'STYLE' || !vis(e) || e.closest('[lang="ru"]')) continue; // «Русский» on the language switch is Russian on purpose
@@ -3610,7 +3652,7 @@ test('lang: no Russian left in an English run, end card, album page, trophy, can
     window.__shared = [];
     navigator.share = (d) => (window.__shared.push(d.title + ' ' + d.text), Promise.resolve());
   };
-  const cyrDrawn = `[...window.__drawn].filter((s) => /[А-Яа-яЁё]/.test(s.replace(/kusь/gi, '')))`;
+  const cyrDrawn = `[...window.__drawn].filter((s) => /[А-Яа-яЁё]/.test(s))`;
   const g = await open({ width: 390, height: 844, touch: true, play: false, returning: true, locale: 'en-US' });
   await g.page.addInitScript(drawn);
   await g.page.reload();
@@ -3692,12 +3734,14 @@ test('lang: sticker names fit their tiles on a 360x640 phone in both languages',
   }
 });
 
-test('lang: the og.png and README screenshot tools stay Russian on any machine', async () => {
+test('lang: the og and README screenshot tools pin their language on any machine', async () => {
   const { readFileSync } = await import('node:fs');
   for (const f of ['tools/og.mjs', 'tools/shots.mjs']) {
     const src = readFileSync(join(root, f), 'utf8'),
-      opens = src.match(/new(?:Page|Context)\(\{[^\n]*/g) || []; // the whole call line: the options hold nested objects
-    assert(opens.length && opens.every((o) => o.includes("locale: 'ru-RU'")), `${f}: a browser page without locale 'ru-RU': ${opens.join(' | ')}`);
+      opens = src.match(/new(?:Page|Context)\(\{[^\n]*/g) || [], // the whole call line: the options hold nested objects
+      // og.mjs makes og.png in Russian and og-en.png (node tools/og.mjs en) in English, never in the machine's language
+      pinned = (o) => o.includes("locale: 'ru-RU'") || (f === 'tools/og.mjs' && o.includes('locale: LOCALE') && src.includes("const LOCALE = EN ? 'en-US' : 'ru-RU';"));
+    assert(opens.length && opens.every(pinned), `${f}: a browser page without a fixed locale: ${opens.join(' | ')}`);
   }
 });
 
