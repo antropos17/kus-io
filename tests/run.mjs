@@ -4121,11 +4121,10 @@ test('platform: web, app and steam; the store builds hide the admin, ignore save
   }
 });
 
-test('icons: the tab icon is drawn by drawIcon, the store icon is opaque, the Android foreground stays inside the safe circle', async () => {
-  const K = +(readFileSync(join(root, 'tools', 'icons.mjs'), 'utf8').match(/const FG_K = ([\d.]+)/) || [])[1];
-  assert(K > 0 && K <= 1, `FG_K in tools/icons.mjs: ${K}`);
+test('icons: the tab icon is drawn by drawIcon; the store icons are opaque, the Android front layer stays inside the safe circle', async () => {
+  // the tab icon (and «Add to Home Screen») is still the page's own vector candy
   const g = await open({ play: false });
-  const o = await g.page.evaluate((K) => {
+  const o = await g.page.evaluate(() => {
     const k = window.__kus,
       canvas = (s) => {
         const c = document.createElement('canvas');
@@ -4135,27 +4134,7 @@ test('icons: the tab icon is drawn by drawIcon, the store icon is opaque, the An
     const tab = canvas(180);
     k.drawIcon(tab.getContext('2d'), 180);
     const o = { tab: tab.toDataURL('image/png') === document.querySelector('link[rel=apple-touch-icon]').href };
-    const full = canvas(1024),
-      fg = canvas(1024);
-    k.drawIcon(full.getContext('2d'), 1024);
-    k.drawIcon(fg.getContext('2d'), 1024, { bg: false, k: K });
-    const a = full.getContext('2d').getImageData(0, 0, 1024, 1024).data,
-      f = fg.getContext('2d').getImageData(0, 0, 1024, 1024).data,
-      R = (66 / 108 / 2) * 1024;
-    o.seeThrough = 0;
-    o.outside = 0;
-    o.inside = 0;
-    for (let i = 0; i < 1024 * 1024; i++) {
-      if (a[i * 4 + 3] !== 255) o.seeThrough++;
-      if (f[i * 4 + 3] > 0) {
-        const x = (i % 1024) + 0.5 - 512,
-          y = Math.floor(i / 1024) + 0.5 - 512;
-        if (x * x + y * y > R * R) o.outside++;
-        else o.inside++;
-      }
-    }
-    o.share = o.inside / (Math.PI * R * R);
-    // with no square of its own the icon must not erase what is under it (the splash draws it on the dark ground)
+    // with no square of its own the icon must not erase what is under it
     const sp = canvas(1024),
       sg = sp.getContext('2d');
     sg.fillStyle = '#140b08';
@@ -4163,14 +4142,45 @@ test('icons: the tab icon is drawn by drawIcon, the store icon is opaque, the An
     k.drawIcon(sg, 1024, { bg: false });
     o.bite = [...sg.getImageData(Math.round((150 / 180) * 1024), Math.round((40 / 180) * 1024), 1, 1).data].join();
     return o;
-  }, K);
+  });
   assert(o.tab, 'the tab icon is not what drawIcon(g, 180) draws');
-  assert(o.seeThrough === 0, `${o.seeThrough} see-through pixels in the opaque icon`);
-  assert(o.outside === 0, `${o.outside} foreground pixels outside the Android safe circle`);
   assert(o.bite === '20,11,8,255', `the bite erased the ground under the icon: ${o.bite}`);
-  assert(o.share > 0.3, `the foreground candy covers only ${(o.share * 100).toFixed(0)}% of the safe circle`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
+  // the store files from tools/icons.mjs: the Dopaminica artwork with the studio O
+  const tool = readFileSync(join(root, 'tools', 'icons.mjs'), 'utf8');
+  assert(tool.includes('const SAFE = 66 / 108 / 2;'), 'tools/icons.mjs no longer fits the O to the 66/108 safe circle');
+  const page = await browser.newPage();
+  const file = (n) => readFileSync(join(root, 'store', n));
+  for (const [n, size] of [['icon-only.png', 1024], ['icon-background.png', 1024], ['play-512.png', 512], ['splash.png', 2732]]) {
+    const png = file(n);
+    assert(png.readUInt32BE(16) === size && png.readUInt32BE(20) === size && png[25] === 2, `store/${n}: not ${size}x${size} without alpha`);
+  }
+  const fg = file('icon-foreground.png');
+  assert(fg.readUInt32BE(16) === 1024 && fg[25] === 6, 'store/icon-foreground.png: not 1024 with alpha');
+  const px = await rgbaOf(page, fg),
+    R = (66 / 108 / 2) * 1024;
+  let outside = 0,
+    inside = 0;
+  for (let i = 0; i < 1024 * 1024; i++)
+    if (px[i * 4 + 3] > 0) {
+      const x = (i % 1024) + 0.5 - 512,
+        y = Math.floor(i / 1024) + 0.5 - 512;
+      if (x * x + y * y > R * R) outside++;
+      else inside++;
+    }
+  assert(outside === 0, `${outside} front-layer pixels outside the Android safe circle`);
+  assert(inside / (Math.PI * R * R) > 0.08, `the studio O covers only ${((inside / (Math.PI * R * R)) * 100).toFixed(1)}% of the safe circle`);
+  // the App Store icon is the artwork with the O in the corner: the corner is not the plain artwork
+  const only = await rgbaOf(page, file('icon-only.png'));
+  let teal = 0;
+  for (let y = 800; y < 1024; y++)
+    for (let x = 800; x < 1024; x++) {
+      const i = (y * 1024 + x) * 4;
+      if (only[i + 1] > 140 && only[i + 2] > 130 && only[i] < 120) teal++;
+    }
+  assert(teal > 8000, `no studio O in the icon's corner (${teal} turquoise pixels)`);
+  await page.close();
 });
 
 test('icons: truePng and ico write what they claim', async () => {

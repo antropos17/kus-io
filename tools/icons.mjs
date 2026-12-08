@@ -1,23 +1,29 @@
-// App store icons and the splash screen, drawn by the game's own icon code (drawIcon in src/js/17-boot.js).
-//   npm run icons      (builds index.html first) writes store/:
+// App store icons and the splash screen of the Dopaminica shell (8 December 2026): the chosen КУСЬ artwork (icon 4: the
+// pink candy bites the blue one, made on Higgsfield) with the studio's O peeking from the bitten corner, and the first
+// frame of the studio splash. Sources in tools/art/; composed in Chrome's canvas so the tool needs nothing installed.
+//   npm run icons      writes store/:
 //   icon-only.png        1024, no alpha     the App Store icon; @capacitor/assets makes every iOS and Android size from it
-//   icon-foreground.png  1024, see-through  Android adaptive icon, front layer: the candy inside the 66/108 safe circle
-//   icon-background.png  1024, no alpha     Android adaptive icon, back layer: the plain dark square
-//   splash.png           2732, no alpha     the splash screen, one for both languages (no text)
+//   icon-foreground.png  1024, see-through  Android adaptive icon, front layer: the studio O inside the 66/108 safe circle
+//   icon-background.png  1024, no alpha     Android adaptive icon, back layer: the artwork in the 72/108 visible square
+//   splash.png           2732, no alpha     the splash screen: the studio splash's first frame on its navy, so the app
+//                                           opens on the very frame the splash video starts from (no text, one for both languages)
 //   play-512.png         512, no alpha      the Google Play listing icon
 //   kus.ico              16…256             Windows: the desktop build's window, taskbar and Steam client icon
+// The page's own tab icon is still drawIcon (17-boot): small, vector and inside the one file.
 // Uses the installed Chrome (CHROME=/path overrides it).
 import { chromium } from 'playwright-core';
-import { pathToFileURL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { truePng, ico } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'store');
-const FG_K = 0.8; // the candy's scale on the Android front layer; tests/run.mjs checks that it fits the safe circle
-const BACK = '#2b1a14', // the icon's square, as drawIcon paints it
-  GROUND = '#140b08'; // --ground, the page's background
+const art = (f, type) => `data:${type};base64,` + readFileSync(join(root, 'tools/art', f)).toString('base64');
+// the O in the corner: as approved on the icon sheet (its height, turn and centre as parts of the side)
+const MARK = { h: 0.42, turn: 38, x: 0.95, y: 0.97 };
+const SAFE = 66 / 108 / 2; // Android's safe circle, radius as a part of the layer; tests/run.mjs checks the front layer
+const NAVY = '#141a57'; // the splash's ground, as in #intro and the loading screen
 
 const launch = {};
 if (process.env.CHROME) launch.executablePath = process.env.CHROME;
@@ -26,34 +32,85 @@ const browser = await chromium.launch(launch);
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(pathToFileURL(join(root, 'index.html')).href);
-await page.waitForTimeout(300);
-await page.evaluate(() => window.__kus.pause(true)); // the game loop is not needed
+await page.setContent('<!doctype html><title>icons</title>');
+await page.evaluate(
+  async (src) => {
+    const load = (u) =>
+      new Promise((res, rej) => {
+        const i = new Image();
+        i.onload = () => res(i);
+        i.onerror = rej;
+        i.src = u;
+      });
+    window.A = { icon: await load(src.icon), mark: await load(src.mark), first: await load(src.first) };
+  },
+  { icon: art('kus-icon.jpg', 'image/jpeg'), mark: art('dopaminica-o.png', 'image/png'), first: art('splash-first.jpg', 'image/jpeg') },
+);
 
-// Draw in the page and bring the RGBA back. fill: a colour under everything; icon: drawIcon's side, options and the
-// offset of its box on the canvas.
-async function draw(size, { fill = '', icon = 0, opt = {}, at = 0 } = {}) {
+// Compose in the page and bring the RGBA back. kind: 'icon' (artwork + O in the corner), 'back' (artwork in the visible
+// square of an Android layer), 'front' (the O alone at distance d from the centre, down and right), 'splash'.
+async function draw(size, kind, d = 0) {
   const b64 = await page.evaluate(
-    ({ size, fill, icon, opt, at }) => {
-      const c = document.createElement('canvas');
+    ({ size, kind, d, MARK, NAVY }) => {
+      const { icon, mark, first } = window.A,
+        c = document.createElement('canvas');
       c.width = c.height = size;
       const g = c.getContext('2d');
-      if (fill) {
-        g.fillStyle = fill;
+      g.imageSmoothingQuality = 'high';
+      const o = (cx, cy, h, turn) => {
+        // the O with a short soft shadow, light from the top left (the sheet: offset 16, 26 and blur 16 at 2048)
+        const k = size / 2048,
+          w = (h * mark.width) / mark.height;
+        g.save();
+        g.shadowColor = 'rgba(18,8,6,0.5)';
+        g.shadowBlur = 32 * k;
+        g.shadowOffsetX = 16 * k;
+        g.shadowOffsetY = 26 * k;
+        g.translate(cx, cy);
+        g.rotate((-turn * Math.PI) / 180);
+        g.drawImage(mark, -w / 2, -h / 2, w, h);
+        g.restore();
+      };
+      if (kind === 'icon') {
+        g.drawImage(icon, 0, 0, size, size);
+        o(MARK.x * size, MARK.y * size, MARK.h * size, MARK.turn);
+      } else if (kind === 'back') {
+        // the outer sixth on each side only shows when a launcher moves the layers: a soft blurred spill of the artwork
+        g.filter = `blur(${size / 40}px)`;
+        g.drawImage(icon, -size * 0.1, -size * 0.1, size * 1.2, size * 1.2);
+        g.filter = 'none';
+        const v = (size * 72) / 108,
+          at = (size - v) / 2;
+        g.drawImage(icon, at, at, v, v);
+      } else if (kind === 'front') {
+        const s = size / 2 + d / Math.SQRT2;
+        o(s, s, 0.2 * size, -12);
+      } else {
+        g.fillStyle = NAVY;
         g.fillRect(0, 0, size, size);
+        const w = (size * first.width) / first.height;
+        g.drawImage(first, (size - w) / 2, 0, w, size);
       }
-      if (icon) {
-        g.translate(at, at);
-        window.__kus.drawIcon(g, icon, opt);
-      }
-      const d = g.getImageData(0, 0, size, size).data;
+      const px = g.getImageData(0, 0, size, size).data;
       let s = '';
-      for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode.apply(null, d.subarray(i, i + 32768));
+      for (let i = 0; i < px.length; i += 32768) s += String.fromCharCode.apply(null, px.subarray(i, i + 32768));
       return btoa(s);
     },
-    { size, fill, icon, opt, at },
+    { size, kind, d, MARK, NAVY },
   );
   return Buffer.from(b64, 'base64');
+}
+
+// the front layer's O sits as far down and right as it can while every pixel of it and its shadow stays in the safe circle
+function inside(rgba, size) {
+  const r = SAFE * size;
+  for (let i = 0; i < size * size; i++)
+    if (rgba[i * 4 + 3] > 0) {
+      const x = (i % size) + 0.5 - size / 2,
+        y = Math.floor(i / size) + 0.5 - size / 2;
+      if (x * x + y * y > r * r) return false;
+    }
+  return true;
 }
 
 mkdirSync(out, { recursive: true });
@@ -70,20 +127,23 @@ function save(name, png, size, alpha) {
   console.log(`store/${name} ${size}x${size}${alpha ? '' : ', no alpha'}, ${Math.round(png.length / 1024)} KB`);
 }
 
-save('icon-only.png', truePng(await draw(1024, { icon: 1024 }), 1024, 1024, false), 1024, false);
-save('icon-foreground.png', truePng(await draw(1024, { icon: 1024, opt: { bg: false, k: FG_K } }), 1024, 1024), 1024, true);
-save('icon-background.png', truePng(await draw(1024, { fill: BACK }), 1024, 1024, false), 1024, false);
-save(
-  'splash.png',
-  truePng(await draw(2732, { fill: GROUND, icon: 1024, opt: { bg: false }, at: (2732 - 1024) / 2 }), 2732, 2732, false),
-  2732,
-  false,
-);
-save('play-512.png', truePng(await draw(512, { icon: 512 }), 512, 512, false), 512, false);
+save('icon-only.png', truePng(await draw(1024, 'icon'), 1024, 1024, false), 1024, false);
+let front = null,
+  d = 0.25 * 1024;
+for (; d > 0; d -= 4) {
+  front = await draw(1024, 'front', d);
+  if (inside(front, 1024)) break;
+}
+if (d <= 0) throw new Error('the O does not fit the safe circle');
+console.log(`front layer: the O at ${Math.round(d)} px from the centre`);
+save('icon-foreground.png', truePng(front, 1024, 1024), 1024, true);
+save('icon-background.png', truePng(await draw(1024, 'back'), 1024, 1024, false), 1024, false);
+save('splash.png', truePng(await draw(2732, 'splash'), 2732, 2732, false), 2732, false);
+save('play-512.png', truePng(await draw(512, 'icon'), 512, 512, false), 512, false);
 
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 const images = [];
-for (const n of sizes) images.push({ size: n, png: truePng(await draw(n, { icon: n }), n, n) });
+for (const n of sizes) images.push({ size: n, png: truePng(await draw(n, 'icon'), n, n) });
 const file = ico(images);
 write('kus.ico', file);
 console.log(`store/kus.ico ${sizes.join(', ')}, ${Math.round(file.length / 1024)} KB`);

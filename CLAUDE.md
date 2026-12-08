@@ -25,7 +25,7 @@ node tools/perf.mjs 6 3    frame cost on an emulated phone (CPU x6, 390x844): fi
 SKIN=galaxy node tools/perf.mjs 6 3    every candy on the field in one pattern: the worst case for a pattern's frame cost (compare with SKIN=dots on the same build; real fps on a busy machine is noisy, see docs/skin-art-perf.md)
 node tools/skin-shots.mjs <dir> [ids]    the same menu and run screenshots of four patterns at 360x640 and 390x844 (HTML=file for another build), for before/after of skin work
 npm run check      exit with an error if index.html does not match src/
-npm run icons      rebuild the store icons and splash in store/ (App Store 1024, Android adaptive layers, 2732 splash, Play 512, Windows .ico) from drawIcon
+npm run icons      rebuild the store icons and splash in store/ (App Store 1024, Android adaptive layers, 2732 splash, Play 512, Windows .ico) from tools/art/: the КУСЬ artwork (icon 4) with the studio O in the corner, and the studio splash's first frame
 npm run og         rebuild og.png and og-en.png, the 1200×630 link preview pictures (Russian, English), from a real frame of the game
 npm run shots      rebuild the README screenshots in docs/media/ from real frames of the game
 npm run fonts      rebuild src/fonts.css (the fonts embedded as woff2 data, with their OFL licence texts) from Google Fonts, then build (needs the network)
@@ -93,7 +93,7 @@ The game's own words (run, shift, life, clean run, bank, run pot, payout, missio
 | `15-shop` | the app's sugar shop `#shop` (button `#shopBtn` in the menu's bank row): the bridge `NATIVE`, sugar for a rewarded ad (`adWatch`, `adsLeft`, `kus.ads`), packs (`loadPrices`, `buyPack`, `credit`), bridge timeouts `SHOP`, messages for later (`late`, `lateFlush`) |
 | `16-settings` | pause, settings (one set, moved by `setHome` between the menu section and the pause card), the challenge link |
 | `16-trophy` | the live glaze frame of the trophy win card (canvas, drawn only while the card is shown) |
-| `17-boot` | `adapt` (automatic graphics tuning), `frame`, startup, `drawIcon` (the game's icon: the tab icon and `tools/icons.mjs` draw with it), `window.__kus` |
+| `17-boot` | `adapt` (automatic graphics tuning), `frame`, startup, `drawIcon` (the page's own vector icon: the tab and «Add to Home Screen»; the store icons come from `tools/art/` through `tools/icons.mjs`), `window.__kus` |
 
 A frame: `frame` → `update(dt)` (bots, bodies, collisions, bites, food, rings of points, camera, HUD) → `render()`.
 
