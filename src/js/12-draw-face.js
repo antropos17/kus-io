@@ -473,7 +473,8 @@ function drawFace(b) {
           else ctx.moveTo(qx + Math.cos(a) * r, qy + Math.sin(a) * r);
         }
         ctx.closePath();
-      } else if (b.eyes === 'cat') ctx.ellipse(qx, qy, pr * 1.6, pr * 0.42, look, 0, TAU); // a slit along the gaze
+      } else if (b.eyes === 'cat')
+        ctx.ellipse(qx, qy, pr * 1.6, pr * 0.42, look, 0, TAU); // a slit along the gaze
       else ctx.arc(qx, qy, pr, 0, TAU);
       ctx.fill();
       ctx.fillStyle = '#fff';
@@ -682,7 +683,13 @@ function drawHat(b) {
   ctx.scale(s, s);
   ctx.lineWidth = 0.09;
   ctx.lineJoin = 'round';
-  if (b.hat === 'bow') {
+  const paint = HAT_PAINT[b.hat];
+  if (paint) paint();
+  ctx.restore();
+}
+// one painter per hat, in the hat's own space: 1 is about half the body's radius, y up is negative, the brim at 0
+const HAT_PAINT = {
+  bow() {
     ctx.fillStyle = '#ff4f7b';
     ctx.strokeStyle = '#8f1838';
     for (const k of [-1, 1]) {
@@ -699,7 +706,8 @@ function drawHat(b) {
     ctx.arc(0, -0.22, 0.28, 0, TAU);
     ctx.fill();
     ctx.stroke();
-  } else if (b.hat === 'crown') {
+  },
+  crown() {
     ctx.fillStyle = '#ffd23f';
     ctx.strokeStyle = '#9a6208';
     ctx.beginPath();
@@ -719,7 +727,8 @@ function drawHat(b) {
       ctx.arc(x, -0.05, 0.11, 0, TAU);
       ctx.fill();
     }
-  } else if (b.hat === 'chef') {
+  },
+  chef() {
     ctx.fillStyle = '#fffaf2';
     ctx.strokeStyle = '#b7a596';
     for (const [x, y, r] of [
@@ -736,7 +745,8 @@ function drawHat(b) {
     ctx.rect(-0.7, -0.4, 1.4, 0.55);
     ctx.fill();
     ctx.stroke();
-  } else if (b.hat === 'horns') {
+  },
+  horns() {
     ctx.fillStyle = '#e23a3a';
     ctx.strokeStyle = '#6e1111';
     for (const k of [-1, 1]) {
@@ -748,7 +758,8 @@ function drawHat(b) {
       ctx.fill();
       ctx.stroke();
     }
-  } else if (b.hat === 'cap') {
+  },
+  cap() {
     // a baseball cap, the peak to the right
     ctx.fillStyle = '#3f9cff';
     ctx.strokeStyle = '#123f7a';
@@ -781,7 +792,8 @@ function drawHat(b) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-  } else if (b.hat === 'pompom') {
+  },
+  pompom() {
     // a knitted beanie: ribbed crown, a folded cuff, a fluffy pom-pom
     ctx.fillStyle = '#ff5a6e';
     ctx.strokeStyle = '#7a1424';
@@ -825,7 +837,8 @@ function drawHat(b) {
     ctx.lineWidth = 0.18;
     ctx.stroke();
     ctx.fill();
-  } else if (b.hat === 'wreath') {
+  },
+  wreath() {
     // a ring of leaves around the crown of the head, three little flowers in front
     ctx.strokeStyle = '#235c10';
     ctx.lineWidth = 0.06;
@@ -862,7 +875,8 @@ function drawHat(b) {
         ctx.arc(x, y, 0.06, 0, TAU);
         ctx.fill();
       }
-  } else if (b.hat === 'tophat') {
+  },
+  tophat() {
     // a top hat with a pink band; the front of the brim is drawn last, over the crown
     ctx.fillStyle = '#3a3042';
     ctx.strokeStyle = '#100b14';
@@ -907,7 +921,8 @@ function drawHat(b) {
     ctx.ellipse(0, 0.05, 1.02, 0.22, 0, 0, Math.PI);
     ctx.fill();
     ctx.stroke();
-  } else if (b.hat === 'witch') {
+  },
+  witch() {
     // a pointed hat whose tip has flopped over, an orange band with a buckle
     ctx.fillStyle = '#6a3fa6';
     ctx.strokeStyle = '#24103d';
@@ -947,7 +962,8 @@ function drawHat(b) {
     ctx.ellipse(0, 0.04, 1.16, 0.25, 0, 0, Math.PI);
     ctx.fill();
     ctx.stroke();
-  } else if (b.hat === 'pirate') {
+  },
+  pirate() {
     // a tricorn: two corners and a point in front, gold trim, a little skull
     ctx.fillStyle = '#2e2529';
     ctx.strokeStyle = '#0c0809';
@@ -988,7 +1004,8 @@ function drawHat(b) {
       ctx.arc(0.075, -0.56, 0.05, 0, TAU);
       ctx.fill();
     }
-  } else if (b.hat === 'halo') {
+  },
+  halo() {
     // a gold ring floating over the head, nothing on the body itself
     const hy = -1 + (calm ? 0 : Math.sin(time * 2.2) * 0.05);
     ctx.beginPath();
@@ -1011,6 +1028,5 @@ function drawHat(b) {
       ctx.ellipse(0, hy - 0.02, 0.8, 0.24, 0, Math.PI + 0.5, TAU - 0.5);
       ctx.stroke();
     }
-  }
-  ctx.restore();
-}
+  },
+};
