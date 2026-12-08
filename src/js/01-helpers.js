@@ -4,6 +4,7 @@ const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.rando
 const randi = (n) => Math.floor(Math.random() * n);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot for two numbers, several times cheaper in the hot loops
 const angDiff = (a, b) => {
   let d = (a - b) % TAU;
   if (d > Math.PI) d -= TAU;

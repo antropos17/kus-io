@@ -166,7 +166,7 @@ function updateFood(dt) {
             my = b.y + fy * md,
             vx = mx - f.x,
             vy = my - f.y,
-            vl = Math.hypot(vx, vy) || 1,
+            vl = hyp(vx, vy) || 1,
             s = Math.min(vl, (mag ? 700 : 200 + 420 * Math.max(0, 1 - vl / (reach + b.Rs))) * dt);
           f.x += (vx / vl) * s;
           f.y += (vy / vl) * s;
@@ -202,7 +202,7 @@ const TRAIL_SH = { crumbs: 1, hearts: 2, stars: 3, bubbles: 4, rainbow: 5 };
 function emitTrail(b, dt) {
   const sh = TRAIL_SH[b.trail];
   if (!sh || lod > 1) return;
-  const sp = Math.hypot(b.vx, b.vy);
+  const sp = hyp(b.vx, b.vy);
   if (sp <= 40) {
     b.trailAcc = 0;
     return;
@@ -260,5 +260,5 @@ function updateParts(dt) {
 function hearVol(x, y) {
   const cx = player && player.alive ? player.x : cam.x,
     cy = player && player.alive ? player.y : cam.y;
-  return clamp(1 - Math.hypot(x - cx, y - cy) / ((Math.max(W, H) / cam.z) * 0.6), 0, 1);
+  return clamp(1 - hyp(x - cx, y - cy) / ((Math.max(W, H) / cam.z) * 0.6), 0, 1);
 }

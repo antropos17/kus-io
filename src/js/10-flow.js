@@ -24,7 +24,7 @@ function feedKill(A, B) {
     state === 'play' &&
     player &&
     player.alive &&
-    (Math.hypot(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
+    (hyp(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
   )
     addFeed(t('feed.ate', `<b>${esc(A.isPlayer ? A.name : nameOf(A.name))}</b>`, `<b>${esc(accOf(B))}</b>`));
 }
@@ -401,7 +401,7 @@ function pickMenuTarget() {
   for (const b of blobs) {
     if (!b.alive) continue;
     let near = 0;
-    for (const o of blobs) if (o !== b && o.alive && Math.hypot(o.x - b.x, o.y - b.y) < 700) near++;
+    for (const o of blobs) if (o !== b && o.alive && hyp(o.x - b.x, o.y - b.y) < 700) near++;
     const s = near * 2 + Math.min(b.mass, 400) / 80 + rand();
     if (s > ps) {
       ps = s;
@@ -567,7 +567,7 @@ function updateHUD(dt) {
         q.tame = false;
         tutor = null;
         if (player.stats.bites > 0) addFeed(touchMode ? t('tip.colorsT') : t('tip.colorsM'), 5200);
-      } else if (Math.hypot(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
+      } else if (hyp(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
         hint('bite', touchMode ? t('tip.biteT') : padMode ? t('tip.biteP') : t('tip.biteM'));
     }
     if (run.dayNote && !tutor) {

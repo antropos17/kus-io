@@ -1107,6 +1107,7 @@ const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.rando
 const randi = (n) => Math.floor(Math.random() * n);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
+const hyp = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot for two numbers, several times cheaper in the hot loops
 const angDiff = (a, b) => {
   let d = (a - b) % TAU;
   if (d > Math.PI) d -= TAU;
@@ -3588,7 +3589,7 @@ function updateBlob(b, dt) {
   capMass(b);
   const dx = b.tx - b.x,
     dy = b.ty - b.y,
-    dist = Math.hypot(dx, dy),
+    dist = hyp(dx, dy),
     maxV = b.maxSpeed();
   let tvx = 0,
     tvy = 0;
@@ -3653,7 +3654,7 @@ function computeTargets(b) {
     N = pts.length,
     R = b.Rs,
     va = Math.atan2(b.vy, b.vx);
-  const st = clamp(Math.hypot(b.vx, b.vy) / (b.maxSpeed() + 1), 0, 1.8) * 0.065 + (b.dashT > 0 || b.dodgeT > 0 ? 0.1 : 0);
+  const st = clamp(hyp(b.vx, b.vy) / (b.maxSpeed() + 1), 0, 1.8) * 0.065 + (b.dashT > 0 || b.dodgeT > 0 ? 0.1 : 0);
   const hasW = b.wounds.length > 0,
     t = time,
     ph = b.phase;
@@ -3662,7 +3663,7 @@ function computeTargets(b) {
   if (b.sq !== 0) {
     const X = st * Math.cos(a2) + b.sq * Math.cos(2 * b.sqA),
       Y = st * Math.sin(a2) + b.sq * Math.sin(2 * b.sqA);
-    c2 = Math.hypot(X, Y);
+    c2 = hyp(X, Y);
     a2 = Math.atan2(Y, X);
   }
   const rip = lod < 2 ? b.rip : null,
@@ -3744,7 +3745,7 @@ function stepPoints(b, h) {
     p.y += p.vy * h;
     const ex = p.x - p.tx,
       ey = p.y - p.ty,
-      e = Math.hypot(ex, ey);
+      e = hyp(ex, ey);
     if (e > lim) {
       const s = lim / e;
       p.x = p.tx + ex * s;
@@ -3791,7 +3792,7 @@ function applyContact(b, ct) {
     if ((p.x - b.x) * ct.nx + (p.y - b.y) * ct.ny <= 0) continue;
     const dx = p.x - ct.qx,
       dy = p.y - ct.qy,
-      d = Math.hypot(dx, dy) || 1e-6;
+      d = hyp(dx, dy) || 1e-6;
     if (ct.inside ? d <= ct.rc : d >= ct.rc) continue;
     const s = ct.rc / d,
       rx = dx / d,
@@ -3806,6 +3807,24 @@ function applyContact(b, ct) {
   }
 }
 
+// contacts live one collision pass: they come from a pool emptied at its start instead of a new object per pair per frame
+const ctPool = [];
+let ctUsed = 0;
+function ctGet(plane, inside, nx, ny, px, py, qx, qy, rc) {
+  let c = ctPool[ctUsed];
+  if (!c) c = ctPool[ctUsed] = { plane: false, inside: false, nx: 0, ny: 0, px: 0, py: 0, qx: 0, qy: 0, rc: 0 };
+  ctUsed++;
+  c.plane = plane;
+  c.inside = inside;
+  c.nx = nx;
+  c.ny = ny;
+  c.px = px;
+  c.py = py;
+  c.qx = qx;
+  c.qy = qy;
+  c.rc = rc;
+  return c;
+}
 // interface between two pressed bodies: flat for equals, curving into the bigger, softer one
 function contactPair(A, B, nx, ny, overlap) {
   const big = A.Rs >= B.Rs ? A : B,
@@ -3818,19 +3837,20 @@ function contactPair(A, B, nx, ny, overlap) {
   const px = big.x + sx * rho,
     py = big.y + sy * rho;
   if (rL - rS < rS * 0.12) {
-    if (big.biteTgt !== small) big.contacts.push({ plane: true, px, py, nx: sx, ny: sy });
-    if (small.biteTgt !== big) small.contacts.push({ plane: true, px, py, nx: -sx, ny: -sy });
+    if (big.biteTgt !== small) big.contacts.push(ctGet(true, false, sx, sy, px, py, 0, 0, 0));
+    if (small.biteTgt !== big) small.contacts.push(ctGet(true, false, -sx, -sy, px, py, 0, 0, 0));
   } else {
     const rc = (rS * rL) / (rL - rS),
       qx = px + sx * rc,
       qy = py + sy * rc;
-    if (big.biteTgt !== small) big.contacts.push({ plane: false, qx, qy, rc, inside: false, nx: sx, ny: sy });
-    if (small.biteTgt !== big) small.contacts.push({ plane: false, qx, qy, rc, inside: true, nx: -sx, ny: -sy });
+    if (big.biteTgt !== small) big.contacts.push(ctGet(false, false, sx, sy, 0, 0, qx, qy, rc));
+    if (small.biteTgt !== big) small.contacts.push(ctGet(false, true, -sx, -sy, 0, 0, qx, qy, rc));
   }
 }
 
 function collideAll(dt) {
   for (const b of blobs) b.contacts.length = 0;
+  ctUsed = 0;
   const n = blobs.length;
   for (let i = 0; i < n; i++) {
     const A = blobs[i];
@@ -3842,12 +3862,12 @@ function collideAll(dt) {
         dy = B.y - A.y;
       const rs = A.Rs + B.Rs;
       if (dx > rs || dx < -rs || dy > rs || dy < -rs) continue;
-      let d = Math.hypot(dx, dy);
+      let d = hyp(dx, dy);
       if (d >= rs) continue;
       if (d < 1e-3) {
         dx = rand(-1, 1);
         dy = rand(-1, 1);
-        d = Math.hypot(dx, dy) || 1;
+        d = hyp(dx, dy) || 1;
       }
       const nx = dx / d,
         ny = dy / d,
@@ -3882,7 +3902,7 @@ function collideAll(dt) {
         }
         if ((A.isPlayer || B.isPlayer) && rv < -260) Sfx.boing(Math.min(1, -rv / 700));
       }
-      const ov = rs - Math.hypot(B.x - A.x, B.y - A.y);
+      const ov = rs - hyp(B.x - A.x, B.y - A.y);
       if (ov > 0) contactPair(A, B, nx, ny, ov);
     }
   }
@@ -3929,7 +3949,7 @@ class Strand {
         y = lerp(ay, chunk.y, t);
       this.p.push({ x, y, ox: x, oy: y });
     }
-    const L0 = Math.max(Math.hypot(chunk.x - ax, chunk.y - ay), chunk.r * 0.45);
+    const L0 = Math.max(hyp(chunk.x - ax, chunk.y - ay), chunk.r * 0.45);
     this.seg = L0 / (this.N - 1);
     this.w0 = chunk.r * 0.9;
     this.w = this.w0;
@@ -3975,7 +3995,7 @@ class Strand {
           b = P[i + 1],
           dx = b.x - a.x,
           dy = b.y - a.y,
-          d = Math.hypot(dx, dy) || 1e-6,
+          d = hyp(dx, dy) || 1e-6,
           diff = (d - this.seg) / d;
         const fa = i === 0,
           fb = i + 1 === last && pinC;
@@ -4002,7 +4022,7 @@ class Strand {
     }
     if (!this.broken) {
       let total = 0;
-      for (let i = 0; i < last; i++) total += Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
+      for (let i = 0; i < last; i++) total += hyp(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
       const per = total / last;
       this.seg += (per - this.seg) * (per > this.seg ? 0.6 : 0.12); // taffy yields instead of snapping at once
       this.w = Math.sqrt(this.vol / Math.max(total, 1)); // same volume, longer string = thinner
@@ -4013,7 +4033,7 @@ class Strand {
           s = this.src,
           dx = this.chunk.x - ax,
           dy = this.chunk.y - ay,
-          d = Math.hypot(dx, dy) || 1,
+          d = hyp(dx, dy) || 1,
           mt = o.mass + s.mass,
           f = (420 * dt * (s.isPlayer ? 0.5 : 1)) / d;
         s.vx += dx * f * (o.mass / mt);
@@ -4183,7 +4203,7 @@ function biteScan(b) {
       lim = o.Rs + mR + 60 + b.Rs * 0.6;
     if (dx > lim || dx < -lim || dy > lim || dy < -lim) continue;
     const a = Math.atan2(dy, dx),
-      gp = Math.hypot(dx, dy) - o.radiusAt(a);
+      gp = hyp(dx, dy) - o.radiusAt(a);
     if (gp < gap) {
       gap = gp;
       tgt = o;
@@ -4541,7 +4561,7 @@ function tongueOrigin(b) {
 function fireTongue(b) {
   // chameleon tongue: shoots out, sticks, reels the catch in
   if (b.dodgeCd > 0 || b.tongue || (b.spawnT > 0 && !b.isPlayer)) return;
-  const ang = b.isPlayer && Math.hypot(b.tx - b.x, b.ty - b.y) > 2 ? Math.atan2(b.ty - b.y, b.tx - b.x) : b.face;
+  const ang = b.isPlayer && hyp(b.tx - b.x, b.ty - b.y) > 2 ? Math.atan2(b.ty - b.y, b.tx - b.x) : b.face;
   b.face = angDiff(b.face + clamp(angDiff(ang, b.face), -0.5, 0.5), 0);
   b.tongue = {
     state: 'out',
@@ -4581,7 +4601,7 @@ function updateTongue(b, dt) {
       const dx = T.tx - o.x,
         dy = T.ty - o.y,
         a = Math.atan2(dy, dx);
-      if (Math.hypot(dx, dy) < o.radiusAt(a) + 4) {
+      if (hyp(dx, dy) < o.radiusAt(a) + 4) {
         if (b.isPlayer) mission('tongue', 1);
         T.state = 'stuck';
         T.target = o;
@@ -4606,7 +4626,7 @@ function updateTongue(b, dt) {
       T.ty = o.y + Math.sin(T.ta) * r;
       let ux = ox - T.tx,
         uy = oy - T.ty;
-      const L = Math.hypot(ux, uy) || 1;
+      const L = hyp(ux, uy) || 1;
       ux /= L;
       uy /= L;
       T.len = L;
@@ -4618,7 +4638,7 @@ function updateTongue(b, dt) {
       b.vx -= ux * pa * dt;
       b.vy -= uy * pa * dt;
       o.pulls.push({ a: T.ta, w: 0.45, x: T.tx + ux * o.Rs * 0.35, y: T.ty + uy * o.Rs * 0.35, k: 0.6 }); // the suction cup stretches the skin
-      const gap = Math.hypot(o.x - b.x, o.y - b.y) - o.Rs - b.Rs;
+      const gap = hyp(o.x - b.x, o.y - b.y) - o.Rs - b.Rs;
       if (gap < 4 || T.st > 0.75 || L > T.max * 1.5) T.state = 'back';
     }
   } else {
@@ -5278,7 +5298,7 @@ function updateFood(dt) {
             my = b.y + fy * md,
             vx = mx - f.x,
             vy = my - f.y,
-            vl = Math.hypot(vx, vy) || 1,
+            vl = hyp(vx, vy) || 1,
             s = Math.min(vl, (mag ? 700 : 200 + 420 * Math.max(0, 1 - vl / (reach + b.Rs))) * dt);
           f.x += (vx / vl) * s;
           f.y += (vy / vl) * s;
@@ -5314,7 +5334,7 @@ const TRAIL_SH = { crumbs: 1, hearts: 2, stars: 3, bubbles: 4, rainbow: 5 };
 function emitTrail(b, dt) {
   const sh = TRAIL_SH[b.trail];
   if (!sh || lod > 1) return;
-  const sp = Math.hypot(b.vx, b.vy);
+  const sp = hyp(b.vx, b.vy);
   if (sp <= 40) {
     b.trailAcc = 0;
     return;
@@ -5372,7 +5392,7 @@ function updateParts(dt) {
 function hearVol(x, y) {
   const cx = player && player.alive ? player.x : cam.x,
     cy = player && player.alive ? player.y : cam.y;
-  return clamp(1 - Math.hypot(x - cx, y - cy) / ((Math.max(W, H) / cam.z) * 0.6), 0, 1);
+  return clamp(1 - hyp(x - cx, y - cy) / ((Math.max(W, H) / cam.z) * 0.6), 0, 1);
 }
 
 // ---------- bots ----------
@@ -5396,7 +5416,7 @@ function newAI() {
 function botThink(b) {
   const ai = b.ai,
     myBite = biteOf(b.mass, false);
-  if (b.isPlayer && wrap && wrap.state === 'run' && Math.hypot(wrap.x - b.x, wrap.y - b.y) < 900) {
+  if (b.isPlayer && wrap && wrap.state === 'run' && hyp(wrap.x - b.x, wrap.y - b.y) < 900) {
     ai.mode = 'wrap'; // the autopilot runs after the wrapper (botSteer aims at it every frame); bots never see it
     return;
   }
@@ -5406,7 +5426,7 @@ function botThink(b) {
   } // the first run's snack neither hunts nor runs
   if (ai.passive) {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 300) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 300) {
       ai.wx = rand(500, WORLD - 500);
       ai.wy = rand(500, WORLD - 500);
     }
@@ -5429,7 +5449,7 @@ function botThink(b) {
     const dx = o.x - b.x,
       dy = o.y - b.y;
     if (dx > 1000 || dx < -1000 || dy > 1000 || dy < -1000) continue;
-    const cd = Math.hypot(dx, dy) || 1,
+    const cd = hyp(dx, dy) || 1,
       sd = cd - o.Rs - b.Rs;
     if (sd > 640) continue;
     const ux = dx / cd,
@@ -5477,7 +5497,7 @@ function botThink(b) {
     fd = foodD;
   const foodS = ff ? 1 / (Math.sqrt(Math.max(0, fd)) + 70) : 0;
   if (danger > 0.3) {
-    const l = Math.hypot(fx, fy) || 1;
+    const l = hyp(fx, fy) || 1;
     ai.mode = 'flee';
     ai.fx = fx / l;
     ai.fy = fy / l;
@@ -5490,7 +5510,7 @@ function botThink(b) {
     ai.food = ff;
   } else {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 250) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 250) {
       ai.wx = rand(300, WORLD - 300);
       ai.wy = rand(300, WORLD - 300);
     }
@@ -5547,7 +5567,7 @@ function botSteer(b, dt) {
       // a player holds full speed: aim a body length past it so the arrival slowdown never applies, and lunge when it is in reach
       const dx = wrap.x - b.x,
         dy = wrap.y - b.y,
-        d = Math.hypot(dx, dy) || 1;
+        d = hyp(dx, dy) || 1;
       b.tx = wrap.x + (dx / d) * 200;
       b.ty = wrap.y + (dy / d) * 200;
       if (d < b.Rs + 150 && b.dashCd <= 0 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.9) dash(b);
@@ -5561,7 +5581,7 @@ function botSteer(b, dt) {
     if (P && P.alive && !P.safe && state === 'play') {
       const dx = P.x - b.x,
         dy = P.y - b.y,
-        d = Math.hypot(dx, dy) || 1,
+        d = hyp(dx, dy) || 1,
         near = d - P.Rs - b.Rs < 700; // close by it only creeps and turns, so the player can work round to its back
       const s = ai.away ? -0.25 : 0.25; // turning away creeps a little away too
       b.tx = near || ai.away ? b.x + (dx / d) * b.Rs * s : P.x;
@@ -5580,7 +5600,7 @@ function botSteer(b, dt) {
       if (L.ai.mode === 'hunt' && L.ai.prey && L.ai.prey.alive) {
         ai.mode = 'hunt';
         ai.prey = L.ai.prey;
-      } else if (Math.hypot(L.x - b.x, L.y - b.y) > 230) {
+      } else if (hyp(L.x - b.x, L.y - b.y) > 230) {
         b.tx = L.x;
         b.ty = L.y;
         return;
@@ -5635,7 +5655,7 @@ function botSteer(b, dt) {
     b.ty = ty;
     const dx = tx - b.x,
       dy = ty - b.y,
-      d = Math.hypot(dx, dy);
+      d = hyp(dx, dy);
     if (sm) {
       const g = d - o.Rs - b.Rs;
       if (ai.feintT < -0.8 && g > 50 && g < 300 && Math.random() < dt * 0.8 * S.feint) {
@@ -5680,7 +5700,7 @@ function botSteer(b, dt) {
       // lick up a sweet bit a little too far away, and whatever lies on the way
       const dx = ai.food.x - b.x,
         dy = ai.food.y - b.y,
-        d = Math.hypot(dx, dy) - b.Rs;
+        d = hyp(dx, dy) - b.Rs;
       if (d > 90 && d < Math.min(170 + b.Rs * 1.3, 460) * 0.8 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.95) {
         fireTongue(b);
         botStat.lick++;
@@ -5767,7 +5787,7 @@ function botThinkSmart(b, S) {
     const dx = o.x - b.x,
       dy = o.y - b.y;
     if (dx > 1000 || dx < -1000 || dy > 1000 || dy < -1000) continue;
-    const cd = Math.hypot(dx, dy) || 1,
+    const cd = hyp(dx, dy) || 1,
       sd = cd - o.Rs - b.Rs;
     if (sd > 640) continue;
     const ux = dx / cd,
@@ -5831,7 +5851,7 @@ function botThinkSmart(b, S) {
     // after a bite on its back: away before it turns round
     const dx = b.x - ai.prey.x,
       dy = b.y - ai.prey.y,
-      l = Math.hypot(dx, dy) || 1;
+      l = hyp(dx, dy) || 1;
     fx += (dx / l) * 1.2;
     fy += (dy / l) * 1.2;
     danger = Math.max(danger, 0.6);
@@ -5858,7 +5878,7 @@ function botThinkSmart(b, S) {
     ai.food = ff;
   } else {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 250) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 250) {
       ai.wx = rand(300, WORLD - 300);
       ai.wy = rand(300, WORLD - 300);
     }
@@ -5868,10 +5888,10 @@ function botThinkSmart(b, S) {
 function fleeDir(b, fx, fy, gx, gy) {
   // away from the threats, but toward its own kind, along a wall rather than into it, and out of corners
   const ai = b.ai,
-    l = Math.hypot(fx, fy) || 1,
+    l = hyp(fx, fy) || 1,
     ax = fx / l,
     ay = fy / l,
-    gl = Math.hypot(gx, gy),
+    gl = hyp(gx, gy),
     m = 260 + b.Rs;
   let best = -1e9,
     bx = ax,
@@ -5931,7 +5951,7 @@ function lunge(b, o, dt, rate) {
   if (b.dashCd > 0) return;
   const dx = o.x - b.x,
     dy = o.y - b.y,
-    d = Math.hypot(dx, dy);
+    d = hyp(dx, dy);
   if (d - o.Rs - b.Rs < 110 + b.Rs * 0.4 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.9 && Math.random() < dt * rate) dash(b);
 }
 function smartTongue(b, o, d, dx, dy, dt, S) {
@@ -5976,7 +5996,7 @@ function packTick() {
     for (const m of P.m)
       if (m.alive && m.ai.pack === P) {
         n++;
-        if (Math.hypot(m.x - T.x, m.y - T.y) - m.Rs - T.Rs < 240) near++;
+        if (hyp(m.x - T.x, m.y - T.y) - m.Rs - T.Rs < 240) near++;
       }
     if (!T.alive || T.safe || T.pShield > 0 || (T.isPlayer && (state !== 'play' || CHEAT.peace)) || n < 2 || time > P.end) {
       packEnd(i);
@@ -6009,7 +6029,7 @@ function packTick() {
   if (!best) return;
   packTmp.length = 0;
   for (const m of blobs) if (packable(m, best)) packTmp.push(m);
-  packTmp.sort((p, q) => Math.hypot(p.x - best.x, p.y - best.y) - Math.hypot(q.x - best.x, q.y - best.y));
+  packTmp.sort((p, q) => hyp(p.x - best.x, p.y - best.y) - hyp(q.x - best.x, q.y - best.y));
   const P = { tgt: best, m: packTmp.slice(0, S.pack), go: false, goAt: time + 3.5, end: time + 9 };
   P.m.forEach((m, k) => {
     m.ai.pack = P;
@@ -6034,11 +6054,11 @@ function findSpawn(clear, avoidPlayer) {
       y = rand(250, WORLD - 250);
     let ok = true;
     for (const o of blobs)
-      if (o.alive && Math.hypot(o.x - x, o.y - y) < o.Rs + clear) {
+      if (o.alive && hyp(o.x - x, o.y - y) < o.Rs + clear) {
         ok = false;
         break;
       }
-    if (ok && avoidPlayer && player && player.alive && Math.hypot(player.x - x, player.y - y) < 650 + player.Rs) ok = false;
+    if (ok && avoidPlayer && player && player.alive && hyp(player.x - x, player.y - y) < 650 + player.Rs) ok = false;
     if (ok) return [x, y];
   }
   return [rand(250, WORLD - 250), rand(250, WORLD - 250)];
@@ -6050,7 +6070,7 @@ function safeSpawn() {
     const x = rand(300, WORLD - 300),
       y = rand(300, WORLD - 300);
     let dmin = 1e9;
-    for (const o of blobs) if (o.alive && o.mass > START_MASS) dmin = Math.min(dmin, Math.hypot(o.x - x, o.y - y) - o.Rs * (o.mass > 120 ? 3 : 1));
+    for (const o of blobs) if (o.alive && o.mass > START_MASS) dmin = Math.min(dmin, hyp(o.x - x, o.y - y) - o.Rs * (o.mass > 120 ? 3 : 1));
     if (dmin > bestD) {
       bestD = dmin;
       bestXY = [x, y];
@@ -6771,7 +6791,7 @@ function feedKill(A, B) {
     state === 'play' &&
     player &&
     player.alive &&
-    (Math.hypot(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
+    (hyp(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
   )
     addFeed(t('feed.ate', `<b>${esc(A.isPlayer ? A.name : nameOf(A.name))}</b>`, `<b>${esc(accOf(B))}</b>`));
 }
@@ -7148,7 +7168,7 @@ function pickMenuTarget() {
   for (const b of blobs) {
     if (!b.alive) continue;
     let near = 0;
-    for (const o of blobs) if (o !== b && o.alive && Math.hypot(o.x - b.x, o.y - b.y) < 700) near++;
+    for (const o of blobs) if (o !== b && o.alive && hyp(o.x - b.x, o.y - b.y) < 700) near++;
     const s = near * 2 + Math.min(b.mass, 400) / 80 + rand();
     if (s > ps) {
       ps = s;
@@ -7314,7 +7334,7 @@ function updateHUD(dt) {
         q.tame = false;
         tutor = null;
         if (player.stats.bites > 0) addFeed(touchMode ? t('tip.colorsT') : t('tip.colorsM'), 5200);
-      } else if (Math.hypot(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
+      } else if (hyp(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
         hint('bite', touchMode ? t('tip.biteT') : padMode ? t('tip.biteP') : t('tip.biteM'));
     }
     if (run.dayNote && !tutor) {
@@ -10654,16 +10674,67 @@ function drawTexts(ox, oy, z) {
     const e = t.t / t.T,
       sx = t.x * z + ox,
       sy = t.y * z + oy - 46 * e,
-      pop = 1 + 0.35 * Math.max(0, 1 - t.t * 7);
+      pop = 1 + 0.35 * Math.max(0, 1 - t.t * 7),
+      L = textSprite(t.s, t.color, t.size),
+      w = L.w * pop,
+      h = L.h * pop;
     ctx.globalAlpha = e < 0.7 ? 1 : 1 - (e - 0.7) / 0.3;
-    ctx.font = `900 ${Math.round(t.size * pop)}px ${FONT}`;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(30,14,8,.85)';
-    ctx.strokeText(t.s, sx, sy);
-    ctx.fillStyle = t.color;
-    ctx.fillText(t.s, sx, sy);
+    ctx.drawImage(L.c, sx - w / 2, sy - h / 2, w, h);
   }
   ctx.globalAlpha = 1;
+}
+// a floating number or word drawn once at twice its size (sharp on a phone's screen and through the pop), then only copied
+const textSprites = new Map();
+function textSprite(s, color, size) {
+  const key = size + color + s;
+  let L = textSprites.get(key);
+  if (!L) {
+    if (textSprites.size > 120) textSprites.clear();
+    const k = 2,
+      fs = Math.round(size * k),
+      c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      font = `900 ${fs}px ${FONT}`;
+    g.font = font;
+    const w = Math.ceil(g.measureText(s).width + 8 * k),
+      h = Math.ceil(fs * 1.35 + 8 * k);
+    c.width = w;
+    c.height = h;
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 5 * k;
+    g.strokeStyle = 'rgba(30,14,8,.85)';
+    g.strokeText(s, w / 2, h / 2);
+    g.fillStyle = color;
+    g.fillText(s, w / 2, h / 2);
+    L = { c, w: w / k, h: h / k };
+    textSprites.set(key, L);
+  }
+  return L;
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => textSprites.clear());
+// the red edges of a bite on the player: one gradient drawn at a quarter size when the screen changes, then scaled up each
+// frame of the flash, instead of a new full-screen gradient every frame
+let vigCv = null,
+  vigKey = '';
+function flashVignette() {
+  const w = Math.max(8, Math.round(W / 4)),
+    h = Math.max(8, Math.round(H / 4));
+  if (vigKey !== w + 'x' + h) {
+    vigKey = w + 'x' + h;
+    vigCv = vigCv || document.createElement('canvas');
+    vigCv.width = w;
+    vigCv.height = h;
+    const c = vigCv.getContext('2d'),
+      g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.sqrt(w * w + h * h) * 0.6);
+    g.addColorStop(0, 'rgba(255,60,100,0)');
+    g.addColorStop(1, 'rgba(255,60,100,1)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
+  return vigCv;
 }
 function drawMinimap(x0, y0, x1, y1) {
   if ((state === 'menu' && W < 760) || debugCam) return; // a staged shot (og.png) has no HUD
@@ -10940,11 +11011,9 @@ function render() {
     }
   }
   if (flashT > 0) {
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.6);
-    g.addColorStop(0, 'rgba(255,60,100,0)');
-    g.addColorStop(1, `rgba(255,60,100,${Math.min(0.7, flashT * 1.6).toFixed(3)})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = Math.min(0.7, flashT * 1.6);
+    ctx.drawImage(flashVignette(), 0, 0, W, H);
+    ctx.globalAlpha = 1;
   }
   drawMinimap(x0, y0, x1, y1);
   drawStick();
@@ -13135,6 +13204,9 @@ window.__kus = {
   CHEAT,
   update,
   render,
+  flash(v) {
+    flashT = v;
+  },
   pause(v) {
     paused = !!v;
   },

@@ -346,6 +346,9 @@ window.__kus = {
   CHEAT,
   update,
   render,
+  flash(v) {
+    flashT = v;
+  },
   pause(v) {
     paused = !!v;
   },
