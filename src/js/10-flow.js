@@ -78,7 +78,7 @@ function mission(type, n, absolute) {
       // done: the prize is sugar, more for a later circle of missions
       m.paid = misReward(m);
       earn(m.paid);
-      M.owed = (M.owed | 0) + m.paid; // kept in the save until the run is banked: a run the app never ends still pays it
+      ledgerOwe(m.paid);
       if (run.mis) run.mis.push(m.c | 0);
       addFeed(t('mis.doneSugar', m.paid));
       Sfx.power();
@@ -102,13 +102,8 @@ const missionRows = () =>
 // ---------- sugar ----------
 const sugarEl = $('sugar');
 function earn(n) {
-  run.sugar += n;
+  ledgerPot(n);
   sugarSync(); // flying cubes hold their share back until they land
-}
-function saveSugar() {
-  try {
-    localStorage.setItem('kus.sugar', String(sugar));
-  } catch (e) {}
 }
 function countUp(el, n) {
   if (calm || n < 2) {
@@ -151,7 +146,7 @@ function renderSweet(m, score) {
   $('sweetBank').textContent = t('sweet.bank', sugar);
   $('chestT').textContent = t('chest.t');
   chestCards();
-  run.chestBase = clamp(Math.round(got * 0.3), 3, 40);
+  run.chestBase = ledgerChestBase(got);
   run.rerolled = false;
   rerollAsk = false;
   renderReroll(false);
@@ -161,7 +156,7 @@ function chestCards() {
 }
 let rerollAsk = false; // the first tap on the reroll button asked, the second pays
 function rerollPrice() {
-  return 3 * run.chestBase;
+  return CHEST.reroll * run.chestBase;
 }
 function renderReroll(picked) {
   const show = picked && !run.rerolled && sugar >= rerollPrice();
@@ -177,24 +172,24 @@ $('chestRow').addEventListener('click', (e) => {
   if (!pick || !run.chest) return;
   run.chest = false;
   const base = run.chestBase,
-    prizes = [base, base * 2, base * 5];
+    prizes = CHEST.x.map((x) => base * x);
   for (let i = 2; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [prizes[i], prizes[j]] = [prizes[j], prizes[i]];
   }
   const won = prizes[+pick.dataset.i];
-  sugar += won;
-  saveSugar();
+  ledgerAdd(won);
   [...$('chestRow').children].forEach((b, i) => {
     b.textContent = '+' + prizes[i];
     b.disabled = true;
     b.classList.add(b === pick ? 'got' : 'open');
   });
-  $('chestT').textContent = t(won === base * 5 ? 'chest.top' : 'chest.got', won);
+  const top = won === base * CHEST.x[2];
+  $('chestT').textContent = t(top ? 'chest.top' : 'chest.got', won);
   $('sweetBank').textContent = t('sweet.bank', sugar);
   $('near').textContent = nearText(mode, Math.round(run.max));
   Sfx.power();
-  haptic(won === base * 5 ? 30 : 12);
+  haptic(top ? 30 : 12);
   rerollAsk = false;
   renderReroll(true);
 });
@@ -206,8 +201,7 @@ $('chestAgain').addEventListener('click', () => {
     renderReroll(true);
     return;
   }
-  sugar -= price;
-  saveSugar();
+  ledgerSpend(price);
   run.rerolled = true;
   run.chest = true;
   rerollAsk = false;
@@ -241,37 +235,6 @@ function fixDiff() {
     diffPick = null;
   }
 }
-function spawnPlayer(spawnT) {
-  const m0 = day === 'tiny' ? 16 : DIFFS[diff].start;
-  shownMass = m0;
-  const name = (nick.value || '').trim().slice(0, 14) || t('defName'),
-    [x, y] = safeSpawn();
-  player = new Blob({
-    name,
-    pal: PALS[chosen],
-    mass: m0,
-    x,
-    y,
-    isPlayer: true,
-    spawnT,
-    hat: owns('hat', chosenHat) ? chosenHat : 'none',
-    eyes: owns('eyes', chosenEyes) ? chosenEyes : 'none',
-    trail: owns('trail', chosenTrail) ? chosenTrail : 'none',
-    skin: skinOpen(chosenSkin) ? chosenSkin : 'plain',
-  });
-  blobs.push(player);
-  state = 'play';
-  killer = null;
-  deadT = 0;
-  cam.x = x;
-  cam.y = y;
-  input.sx = W / 2 + 1;
-  input.sy = H / 2;
-  stick.id = -1;
-  stick.on = false;
-  stick.mag = 0;
-  input.dashHeld = false;
-}
 function startGame() {
   trophyStop(); // the win card's glaze, for «Вторая смена» and a new game alike
   if (state === 'won') return secondShift(); // the win screen's main button carries on
@@ -291,20 +254,7 @@ function startGame() {
   } catch (e) {}
   fixDiff();
   clearAsk();
-  rollMissions();
-  saveM();
-  run = { bites: 0, kills: 0, max: 0, deaths: 0, t0: time, cheated: false, sugar: 0, mis: [] };
-  for (const m of M.act) m.at = m.got;
-  clearWrap();
-  contClear();
-  sugarReset();
-  runActive = true;
-  timeLeft = timed() ? 180 : 0;
-  day = null;
-  if (mode === 'daily') startDaily();
-  stageStart();
-  spawnPlayer(4);
-  tutor = newcomer ? { prey: tutorPrey() } : null;
+  runStart();
   document.body.classList.add('playing');
   menuEl.classList.add('hidden');
   overEl.classList.add('hidden');
@@ -334,97 +284,10 @@ function tally() {
   run.max = Math.max(run.max, st.maxMass);
   if (player.cheated) run.cheated = true;
 }
-function finishRun() {
-  clearWrap(); // a wrapper still running or in its reveal pays nothing
-  sugarSettle();
-  runActive = false;
-  document.body.classList.remove('playing');
-  prevBest = best;
-  prevBest3 = best3;
-  run.got = 0;
-  if (!run.cheated) {
-    if (mode === 't3') best3 = Math.max(best3, Math.round(run.max));
-    else if (mode === 'daily') run.froze = dailySave(run.day, Math.round(run.max));
-    else best = Math.max(best, Math.round(run.max));
-    run.got = Math.floor(run.sugar + Math.sqrt(run.max)); // plus a bonus for the biggest mass that tails off
-    sugar += run.got;
-  }
-  run.chest = run.got > 0;
-  M.owed = 0; // the missions' sugar is in run.got now (or lost with a cheated run); saveM below
-  saveSugar();
-  if (!run.cheated) {
-    // a mission that made no headway in this whole run (deaths inside it count once) makes way after MIS_IDLE runs
-    for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
-    M.act = M.act.filter((m) => !(m.idle >= MIS_IDLE));
-    saveM();
-  }
-  try {
-    localStorage.setItem('kus.best', String(best));
-    localStorage.setItem('kus.best3', String(best3));
-  } catch (e) {}
-  saveM();
-  renderHats();
-  if (tutor) tutor.prey.tame = false;
-  tutor = null;
-  if (newcomer) {
-    newcomer = false; // from now on the menu is the full one
-    document.body.classList.remove('first');
-  }
-}
-function die(by) {
-  clearWrap();
-  annReset();
-  tally();
-  stick.id = -1;
-  stick.on = false;
-  input.dashHeld = false;
-  state = 'dead';
-  deadT = 0;
-  killer = by;
-  if (contCan()) {
-    cont.pend = true; // the payout waits for «Продолжить» or «Нет» (10-continue)
-    return;
-  }
-  if (timed() && runActive && timeLeft > 0) {
-    run.deaths++;
-    addFeed(t('feed.back'));
-    return;
-  } // the clock keeps running
-  finishRun();
-}
-function endTimed() {
-  annReset();
-  if (player && player.alive) {
-    tally();
-    player.alive = false;
-    spawnDust(player.x, player.y, player.pal, 0, 0, 12);
-  }
-  stick.id = -1;
-  stick.on = false;
-  input.dashHeld = false;
-  killer = null;
-  state = 'dead';
-  deadT = 0;
-  finishRun();
-}
 function toMenu() {
   clearAsk();
-  clearWrap();
   annReset();
-  sugarSettle();
-  if (cont.pend) {
-    contHide(); // leaving the offer pays the run as «Нет» does
-    finishRun();
-  }
-  if (state === 'play' && player && player.alive) {
-    tally();
-    player.alive = false;
-    finishRun();
-  }
-  if (state === 'won' && player) {
-    player.alive = false;
-    spawnDust(player.x, player.y, player.pal, 0, 0, 12);
-  } // the run was paid out when the cake fell
+  runLeave();
   stageStop();
   trophyStop();
   state = 'menu';
@@ -825,26 +688,7 @@ function update(dt) {
   if (blobs.some((b) => !b.alive)) blobs = blobs.filter((b) => b.alive);
   population();
   stageUpdate(dt);
-  if (runActive && timed()) {
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      endTimed();
-    }
-  }
-  if (state === 'play' && mode === 'free' && player && player.alive) contLog(dt);
-  if (state === 'dead') {
-    deadT += dt;
-    if (cont.pend) {
-      if (deadT > CONT.delay && !cont.on) contShow();
-    } else if (runActive) {
-      if (deadT > 1.6) {
-        spawnPlayer(3);
-        hudT = 0;
-      }
-    } // timed mode: back on the field
-    else if (deadT > 1.1 && overEl.classList.contains('hidden')) showOver();
-  }
+  runTick(dt);
   streakTick(dt);
   updateCamera(dt);
   updateHUD(dt);

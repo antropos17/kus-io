@@ -8,8 +8,8 @@
 // A chain plays runs in the order free, free, t3, free, daily (60/20/20), each on its own day for the candy of the day, the page is
 // reloaded every 20 runs (saves stay). A free run goes until death or 900 s; after the boss win it goes on into the second shift.
 // Per run it records { mode, min, banked, mis, chestEV }: game minutes, what the game put in the bank, the circles of the missions
-// finished in it, and the chest's expected value (base * 8/3). Buying changes nothing in the game, so a chain buys nothing; the hours
-// to the whole collection and to the first purchase are worked out AFTER the measurement, for any PRICE_K and mission payout:
+// finished in it, and the chest's expected value (its base times the mean of its multiples, both read from the game's ledger).
+// Buying changes nothing in the game, so a chain buys nothing; the hours to the whole collection and to the first purchase are worked out AFTER the measurement, for any PRICE_K and mission payout:
 //   income = banked - sum misReward(c at the build's MIS_SUGAR) + sum misReward(c at the tried MIS_SUGAR) + chestEV
 // (x2 doubles the first part, the chest stays). Time is linear inside a run. If a chain ends before it has earned the whole collection,
 // the rest is extrapolated at the pace of its last half and the number is marked with a star (play longer to avoid it).
@@ -60,7 +60,7 @@ const playRun = ({ MODE, LIMIT, WEAK, WEAK_MUL, shift }) => {
   const close = () => {
     const got = k.run.got || 0;
     r.banked += k.sugar - bank;
-    r.chestEV += got > 0 ? (Math.min(40, Math.max(3, Math.round(got * 0.3))) * 8) / 3 : 0;
+    r.chestEV += got > 0 ? (k.ledgerChestBase(got) * k.CHEST.x.reduce((s, x) => s + x, 0)) / k.CHEST.x.length : 0; // the game's own chest
     r.mis.push(...k.run.mis);
     bank = k.sugar;
   };
