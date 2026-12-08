@@ -99,16 +99,12 @@ let chosen = randi(PALS.length),
   menuTarget = null,
   menuSwitchT = 0;
 const CHEAT = { god: false, cd: false, mega: false, peace: false, magnet: false, slow: false, heal: false, speed: 1 };
-try {
+{
   // store builds have no admin panel, so cheats saved by an earlier build could never be turned off there
-  const cs = PLATFORM === 'web' ? JSON.parse(localStorage.getItem('kus.cheat') || '{}') : {};
-  for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
-} catch (e) {}
-const saveCheats = () => {
-  try {
-    localStorage.setItem('kus.cheat', JSON.stringify(CHEAT));
-  } catch (e) {}
-};
+  const cs = PLATFORM === 'web' ? save.json('kus.cheat', {}) : {};
+  if (typeof cs === 'object') for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
+}
+const saveCheats = () => save.set('kus.cheat', CHEAT);
 const cheatsOn = () => CHEAT.god || CHEAT.cd || CHEAT.mega || CHEAT.peace || CHEAT.magnet || CHEAT.slow || CHEAT.heal || CHEAT.speed !== 1;
 const cam = { x: WORLD / 2, y: WORLD / 2, z: 0.6, zb: 0.6, zk: 0, zv: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, shake: 0, sa: null }; // zb: zoom that follows the player; zk: spring on top of it; kx, ky: spring nudge in screen pixels
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // no shake or flash

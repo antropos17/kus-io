@@ -43,9 +43,7 @@ $('board').addEventListener('click', () => {
   // tap the rating to fold it down to the leader and you
   if (!touchMode) return;
   const m = $('board').classList.toggle('min');
-  try {
-    localStorage.setItem('kus.lbmin', m ? '1' : '0');
-  } catch (e) {}
+  save.set('kus.lbmin', m ? '1' : '0');
   hudT = 0;
 });
 cvs.addEventListener('pointerdown', (e) => {

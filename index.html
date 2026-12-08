@@ -1100,6 +1100,50 @@ const intro = (() => {
   return { up: () => up, press, end };
 })();
 
+// ---------- saves: the one door to localStorage ----------
+// Every kus.* key is read and written here and nowhere else. Each read stands alone: a key that is missing, blocked
+// (Safari's private mode, a sandboxed frame) or holds broken JSON gives its default, and the keys read after it still
+// load. A write that the browser refuses (quota, private mode) is dropped: the game keeps running on what it has.
+const save = {
+  str(k, def = null) {
+    try {
+      const v = localStorage.getItem(k);
+      return v === null ? def : v;
+    } catch (e) {
+      return def;
+    }
+  },
+  // a whole number, or def when the key is missing or not a number
+  int(k, def = 0) {
+    const n = parseInt(save.str(k), 10);
+    return Number.isNaN(n) ? def : n;
+  },
+  // a parsed JSON value, or def when the key is missing or does not parse; a stored null also gives def
+  json(k, def = null) {
+    const v = save.str(k);
+    if (v === null) return def;
+    try {
+      const o = JSON.parse(v);
+      return o === null ? def : o;
+    } catch (e) {
+      return def;
+    }
+  },
+  has(k) {
+    return save.str(k) !== null;
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    } catch (e) {}
+  },
+  del(k) {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  },
+};
+
 // ---------- helpers ----------
 const TAU = Math.PI * 2;
 const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
@@ -1130,10 +1174,8 @@ const FONT = '"Nunito", ui-rounded, "Arial Rounded MT Bold", "Segoe UI", system-
 // phone's language: ru, be and kk phones get Russian.
 // Switching reloads the page, so everything is drawn once in one language and nothing needs re-rendering.
 const LANG = (() => {
-  try {
-    const s = localStorage.getItem('kus.lang');
-    if (s === 'ru' || s === 'en') return s;
-  } catch (e) {}
+  const s = save.str('kus.lang');
+  if (s === 'ru' || s === 'en') return s;
   const q = /[?&]lang=(ru|en)(?:&|#|$)/.exec(location.search); // the English page en/ sends players here with ?lang=en
   if (q) return q[1];
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
@@ -1704,9 +1746,7 @@ applyLang();
 // The ledger keeps the numbers and their saves; showing them is the caller's job.
 let sugar = 0; // the bank, spent in the wardrobe and on the chest's reroll
 function saveSugar() {
-  try {
-    localStorage.setItem('kus.sugar', String(sugar));
-  } catch (e) {}
+  save.set('kus.sugar', String(sugar));
 }
 function ledgerAdd(n) {
   sugar += n;
@@ -1740,9 +1780,7 @@ function ledgerOwe(n) {
 }
 function ledgerLoad() {
   // at boot, once the missions' save is read: the bank, plus the debt of a run that never got its payout
-  try {
-    sugar = Math.max(0, parseInt(localStorage.getItem('kus.sugar'), 10) || 0);
-  } catch (e) {}
+  sugar = Math.max(0, save.int('kus.sugar'));
   if (M.owed > 0) {
     sugar += M.owed;
     M.owed = 0;
@@ -2585,9 +2623,7 @@ const owns = (slot, id) => {
   return !e[1] || own[slot].includes(id) || (slot === 'skin' && M.open.includes(id));
 };
 function saveOwn() {
-  try {
-    localStorage.setItem('kus.own', JSON.stringify({ v: 1, ...own }));
-  } catch (e) {}
+  save.set('kus.own', { v: 1, ...own });
 }
 function buyItem(slot, id) {
   const price = priceOf(slot, id);
@@ -2597,10 +2633,7 @@ function buyItem(slot, id) {
   return true;
 }
 function loadOwn(bestStored) {
-  let raw = null;
-  try {
-    raw = JSON.parse(localStorage.getItem('kus.own'));
-  } catch (e) {}
+  const raw = save.json('kus.own');
   const ok = !!raw && typeof raw === 'object' && raw.v === 1;
   const add = (slot, id) => {
     const e = wardrobeItem(slot, id);
@@ -2777,16 +2810,12 @@ let chosen = randi(PALS.length),
   menuTarget = null,
   menuSwitchT = 0;
 const CHEAT = { god: false, cd: false, mega: false, peace: false, magnet: false, slow: false, heal: false, speed: 1 };
-try {
+{
   // store builds have no admin panel, so cheats saved by an earlier build could never be turned off there
-  const cs = PLATFORM === 'web' ? JSON.parse(localStorage.getItem('kus.cheat') || '{}') : {};
-  for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
-} catch (e) {}
-const saveCheats = () => {
-  try {
-    localStorage.setItem('kus.cheat', JSON.stringify(CHEAT));
-  } catch (e) {}
-};
+  const cs = PLATFORM === 'web' ? save.json('kus.cheat', {}) : {};
+  if (typeof cs === 'object') for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
+}
+const saveCheats = () => save.set('kus.cheat', CHEAT);
 const cheatsOn = () => CHEAT.god || CHEAT.cd || CHEAT.mega || CHEAT.peace || CHEAT.magnet || CHEAT.slow || CHEAT.heal || CHEAT.speed !== 1;
 const cam = { x: WORLD / 2, y: WORLD / 2, z: 0.6, zb: 0.6, zk: 0, zv: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, shake: 0, sa: null }; // zb: zoom that follows the player; zk: spring on top of it; kx, ky: spring nudge in screen pixels
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // no shake or flash
@@ -6211,26 +6240,21 @@ function pickBotName(mass) {
 
 // saved as kus.album: { c: { sticker id: times eaten }, r: [ids of rows already paid] }
 const album = { c: {}, r: [] };
-try {
-  const a = JSON.parse(localStorage.getItem('kus.album') || 'null');
+{
+  const a = save.json('kus.album');
   if (a && typeof a.c === 'object' && a.c) for (const k in a.c) if (STICKERS.some((s) => s.id === k) && a.c[k] > 0) album.c[k] = Math.floor(a.c[k]);
   if (a && Array.isArray(a.r)) album.r = a.r.filter((x) => ALBUM_ROWS.some((r) => r[0] === x));
-} catch (e) {}
+}
 function saveAlbum() {
-  try {
-    localStorage.setItem('kus.album', JSON.stringify(album));
-  } catch (e) {}
+  save.set('kus.album', album);
 }
 // kus.albumOld: stickers opened under the old one-swallow rule, written once, so NEED never closes a sticker a player already has
-let albumOld = [];
-try {
-  const o = localStorage.getItem('kus.albumOld');
-  if (o) albumOld = [].concat(JSON.parse(o) || []);
-  else {
-    albumOld = STICKERS.filter((s) => album.c[s.id] > 0 && album.c[s.id] < NEED[s.tier]).map((s) => s.id);
-    localStorage.setItem('kus.albumOld', JSON.stringify(albumOld));
-  }
-} catch (e) {}
+let albumOld = save.json('kus.albumOld');
+if (albumOld !== null) albumOld = [].concat(albumOld);
+else {
+  albumOld = STICKERS.filter((s) => album.c[s.id] > 0 && album.c[s.id] < NEED[s.tier]).map((s) => s.id);
+  save.set('kus.albumOld', albumOld);
+}
 const need = (s) => NEED[s.tier];
 const hasSticker = (s) => (album.c[s.id] || 0) >= need(s) || albumOld.includes(s.id);
 const albumCount = () => STICKERS.filter(hasSticker).length;
@@ -6675,10 +6699,10 @@ const daysWord = (n) => t('days', n);
 
 // kus.daily: the last day played, the best of that day, days in a row, the longest run of days, the last missed day a freeze forgave
 let dailyRec = { d: 0, best: 0, streak: 0, top: 0, fz: 0 };
-try {
-  const v = JSON.parse(localStorage.getItem('kus.daily') || 'null');
+{
+  const v = save.json('kus.daily');
   if (v && v.d > 0) dailyRec = { d: v.d | 0, best: v.best | 0, streak: v.streak | 0, top: v.top | 0, fz: v.fz | 0 };
-} catch (e) {}
+}
 const FREEZE_DAYS = 7; // one missed day is forgiven, then the next one only this many days after it
 const dailyBest = (k) => (dailyRec.d === k ? dailyRec.best : 0);
 // coming back on day k after missing exactly the day before it, with the freeze ready
@@ -6700,9 +6724,7 @@ function dailySave(k, score) {
     r.best = score;
   }
   r.top = Math.max(r.top, r.streak);
-  try {
-    localStorage.setItem('kus.daily', JSON.stringify(r));
-  } catch (e) {}
+  save.set('kus.daily', r);
   return froze;
 }
 const chalToday = () => !!(challenge && challenge.d && challenge.d === todayKey()); // a challenge for today's candy
@@ -6777,9 +6799,7 @@ const MTYPES = [
 ];
 const skinOpen = (id) => owns('skin', id);
 function saveM() {
-  try {
-    localStorage.setItem('kus.m', JSON.stringify(M));
-  } catch (e) {}
+  save.set('kus.m', M);
 }
 function rollMissions() {
   // finished missions make way for new ones, each a little bigger than the last of its kind
@@ -6973,16 +6993,14 @@ function startGame() {
   Sfx.init();
   const typed = (nick.value || '').trim().slice(0, 14),
     name = typed || t('defName');
-  try {
-    localStorage.setItem('kus.name', typed); // the default is never saved: it follows the language
-    localStorage.setItem('kus.color', String(chosen));
-    localStorage.setItem('kus.hat', chosenHat);
-    localStorage.setItem('kus.eyes', chosenEyes);
-    localStorage.setItem('kus.trail', chosenTrail);
-    localStorage.setItem('kus.skin', chosenSkin);
-    localStorage.setItem('kus.mode', mode);
-    localStorage.setItem('kus.diff', diffPick || diff);
-  } catch (e) {}
+  save.set('kus.name', typed); // the default is never saved: it follows the language
+  save.set('kus.color', String(chosen));
+  save.set('kus.hat', chosenHat);
+  save.set('kus.eyes', chosenEyes);
+  save.set('kus.trail', chosenTrail);
+  save.set('kus.skin', chosenSkin);
+  save.set('kus.mode', mode);
+  save.set('kus.diff', diffPick || diff);
   fixDiff();
   clearAsk();
   runStart();
@@ -7287,9 +7305,7 @@ function updateHUD(dt) {
       if (seen[key]) return;
       seen[key] = 1;
       addFeed(html, 6500);
-      try {
-        localStorage.setItem('kus.seen', JSON.stringify(seen));
-      } catch (e) {}
+      save.set('kus.seen', seen);
     };
     if (tutor) {
       // the first run: say how to bite once the snack is really within reach, then let it be an ordinary candy
@@ -7808,10 +7824,8 @@ function runEnd() {
     for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
     M.act = M.act.filter((m) => !(m.idle >= MIS_IDLE));
   }
-  try {
-    localStorage.setItem('kus.best', String(best));
-    localStorage.setItem('kus.best3', String(best3));
-  } catch (e) {}
+  save.set('kus.best', String(best));
+  save.set('kus.best3', String(best3));
   saveM();
   renderHats();
   if (tutor) tutor.prey.tame = false;
@@ -7889,10 +7903,10 @@ const BOSS = {
 };
 let stg = null; // { lap, i: next event, cur: the event under way, t0: segment start, endT: when the last event ended, winT, wonMass }
 let clearRec = { best: 0, wins: 0 }; // kus.clear: the fastest first-shift clear in seconds and the number of clears
-try {
-  const v = JSON.parse(localStorage.getItem('kus.clear') || 'null');
+{
+  const v = save.json('kus.clear');
   if (v && v.wins > 0) clearRec = { best: +v.best || 0, wins: v.wins | 0 };
-} catch (e) {}
+}
 const stagesOn = () => mode === 'free' && (runActive || state === 'won'); // the ordinary cake and packs stay off the free run's field
 const mmss = (s) => ((s = Math.round(s)), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
@@ -8152,9 +8166,7 @@ function stageWin() {
     run.won.rec = !clearRec.best || secs < clearRec.best;
     if (run.won.rec) clearRec.best = Math.round(secs * 10) / 10;
     clearRec.wins++;
-    try {
-      localStorage.setItem('kus.clear', JSON.stringify(clearRec));
-    } catch (e) {}
+    save.set('kus.clear', clearRec);
   }
   runEnd();
   state = 'won';
@@ -8909,9 +8921,7 @@ function setTray(id) {
   chosenTray = TRAYS[id] ? id : 'choco';
   tilePat = null;
   bgT = 0;
-  try {
-    localStorage.setItem('kus.tray', chosenTray);
-  } catch (e) {}
+  save.set('kus.tray', chosenTray);
 }
 function ensurePattern() {
   // one segment of a chocolate bar (or another tray), repeated; rebuilt only when the tray changes
@@ -11207,9 +11217,7 @@ $('board').addEventListener('click', () => {
   // tap the rating to fold it down to the leader and you
   if (!touchMode) return;
   const m = $('board').classList.toggle('min');
-  try {
-    localStorage.setItem('kus.lbmin', m ? '1' : '0');
-  } catch (e) {}
+  save.set('kus.lbmin', m ? '1' : '0');
   hudT = 0;
 });
 cvs.addEventListener('pointerdown', (e) => {
@@ -11782,10 +11790,7 @@ let adBusy = false,
   lateMsg = '';
 shopBtn.classList.toggle('hidden', !NATIVE);
 function adsSeen() {
-  let a = null;
-  try {
-    a = JSON.parse(localStorage.getItem('kus.ads') || 'null');
-  } catch (e) {}
+  const a = save.json('kus.ads');
   return a && a.d === dayKey(new Date()) ? a.n | 0 : 0; // a new local day starts from zero
 }
 function adsLeft() {
@@ -11850,9 +11855,7 @@ async function adWatch() {
   let key = 'ad.err';
   if (r === 'reward') {
     ledgerAdd(AD_SUGAR);
-    try {
-      localStorage.setItem('kus.ads', JSON.stringify({ d: dayKey(new Date()), n: adsSeen() + 1 }));
-    } catch (e) {}
+    save.set('kus.ads', { d: dayKey(new Date()), n: adsSeen() + 1 });
     Sfx.power();
     key = 'ad.got';
   } else if (r === 'closed') key = 'ad.closed';
@@ -11873,17 +11876,12 @@ function credit(id, tx) {
   // true when it paid; a transaction already paid (from buy or onPurchase, before or after a restart) pays nothing
   const p = PACKS.find((q) => q.id === id);
   if (!p) return false;
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem('kus.tx') || '[]') || [];
-  } catch (e) {}
+  const seen = [].concat(save.json('kus.tx', []));
   if (tx && seen.includes(tx)) return false;
   ledgerAdd(p.sugar);
   if (tx) {
     seen.push(tx);
-    try {
-      localStorage.setItem('kus.tx', JSON.stringify(seen.slice(-50)));
-    } catch (e) {}
+    save.set('kus.tx', seen.slice(-50));
   }
   Sfx.power();
   return true;
@@ -11985,9 +11983,7 @@ function applySet() {
     probe = null;
     resize();
   } // 'auto' leaves it to adapt()
-  try {
-    localStorage.setItem('kus.set', JSON.stringify(SET));
-  } catch (e) {}
+  save.set('kus.set', SET);
   renderSecs();
 }
 const setBox = $('setBox');
@@ -12000,9 +11996,7 @@ for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.d
 $('langSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.v === LANG) return;
-  try {
-    localStorage.setItem('kus.lang', b.dataset.v);
-  } catch (e) {}
+  save.set('kus.lang', b.dataset.v);
   location.reload();
 });
 function openPause() {
@@ -12882,60 +12876,44 @@ function start(data) {
   if (booted) return;
   booted = true;
   data = data || {};
-  let nm = typeof data.name === 'string' ? data.name : '';
-  if (!nm)
-    try {
-      nm = localStorage.getItem('kus.name') || '';
-    } catch (e) {}
+  const nm = (typeof data.name === 'string' && data.name) || save.str('kus.name', '');
   nick.value = isDefName(nm) ? '' : nm; // an old save kept the default name: show the empty field instead
-  let col = Number.isInteger(data.color) ? data.color : -1;
-  if (col < 0)
-    try {
-      const c = parseInt(localStorage.getItem('kus.color'), 10);
-      if (c >= 0) col = c;
-    } catch (e) {}
+  const col = Number.isInteger(data.color) && data.color >= 0 ? data.color : save.int('kus.color', -1);
   if (col >= 0 && col < PALS.length) chosen = col;
-  let stored = 0;
-  try {
-    stored = parseInt(localStorage.getItem('kus.best'), 10) || 0;
-    chosenHat = localStorage.getItem('kus.hat') || 'none';
-    chosenEyes = localStorage.getItem('kus.eyes') || 'none';
-    chosenTrail = localStorage.getItem('kus.trail') || 'none';
-    chosenTray = localStorage.getItem('kus.tray') || 'choco';
-    chosenSkin = localStorage.getItem('kus.skin') || 'plain';
-    if (localStorage.getItem('kus.lbmin') === '1') $('board').classList.add('min');
-  } catch (e) {}
+  const stored = save.int('kus.best');
+  chosenHat = save.str('kus.hat') || 'none';
+  chosenEyes = save.str('kus.eyes') || 'none';
+  chosenTrail = save.str('kus.trail') || 'none';
+  chosenTray = save.str('kus.tray') || 'choco';
+  chosenSkin = save.str('kus.skin') || 'plain';
+  if (save.str('kus.lbmin') === '1') $('board').classList.add('min');
   if (typeof data.skin === 'string') chosenSkin = data.skin;
   if (typeof data.hat === 'string') chosenHat = data.hat;
   best = Math.max(+data.best || 0, stored);
-  try {
-    best3 = parseInt(localStorage.getItem('kus.best3'), 10) || 0;
-    const md = localStorage.getItem('kus.mode');
-    if (md === 't3' || md === 'daily') mode = md;
-    const st = JSON.parse(localStorage.getItem('kus.set') || '{}');
-    if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
-    if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
-    SET.fps = st.fps === true;
-    const dv = localStorage.getItem('kus.diff');
-    if (DIFFS[dv]) diff = dv;
-    const sn = JSON.parse(localStorage.getItem('kus.seen') || '{}');
-    if (sn && typeof sn === 'object') seen = sn;
-    if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
-    const m = JSON.parse(localStorage.getItem('kus.m') || 'null');
-    if (m && Array.isArray(m.act) && Array.isArray(m.open)) {
-      M.seq = m.seq | 0;
-      M.act = m.act.filter((x) => x && typeof x.type === 'string' && x.need > 0);
-      M.open = m.open.filter((x) => typeof x === 'string');
-      M.owed = Math.max(0, m.owed | 0);
-    }
-  } catch (e) {}
+  best3 = save.int('kus.best3');
+  const md = save.str('kus.mode');
+  if (md === 't3' || md === 'daily') mode = md;
+  const st = save.json('kus.set', {});
+  if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
+  if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
+  SET.fps = st.fps === true;
+  if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
+  const dv = save.str('kus.diff');
+  if (DIFFS[dv]) diff = dv;
+  const sn = save.json('kus.seen');
+  if (sn && typeof sn === 'object') seen = sn;
+  const m = save.json('kus.m');
+  if (m && Array.isArray(m.act) && Array.isArray(m.open)) {
+    M.seq = m.seq | 0;
+    M.act = m.act.filter((x) => x && typeof x.type === 'string' && x.need > 0);
+    M.open = m.open.filter((x) => typeof x === 'string');
+    M.owed = Math.max(0, m.owed | 0);
+  }
   loadOwn(best);
   ledgerLoad(); // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
   rollMissions();
   newcomer = best <= 0 && best3 <= 0; // the end of every run writes kus.best, so its absence means no run was ever finished
-  try {
-    if (localStorage.getItem('kus.best') !== null) newcomer = false;
-  } catch (e) {}
+  if (save.has('kus.best')) newcomer = false;
   if (newcomer) {
     mode = 'free';
     diff = 'normal';

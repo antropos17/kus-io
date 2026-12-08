@@ -716,6 +716,33 @@ test("ledger: only the ledger writes the bank and the run's pot (and the setSuga
   assert(found.length === 0, `sugar written outside 02-ledger.js:\n        ${found.join('\n        ')}`);
 });
 
+test('save: only 00-save.js touches localStorage', async () => {
+  const dir = join(root, 'src', 'js'),
+    found = [];
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js') && n !== '00-save.js' && !n.endsWith('-data.js')))
+    readFileSync(join(dir, f), 'utf8')
+      .split('\n')
+      .forEach((line, i) => /\blocalStorage\b/.test(line) && found.push(`${f}:${i + 1}: ${line.trim()}`));
+  assert(found.length === 0, `localStorage used outside 00-save.js:\n        ${found.join('\n        ')}`);
+});
+
+test('save: a broken key gives its default and the keys after it still load', async () => {
+  const g = await open({
+    play: false,
+    init: `localStorage.setItem('kus.best', '40');
+      localStorage.setItem('kus.set', '{broken');
+      localStorage.setItem('kus.seen', 'not json');
+      localStorage.setItem('kus.daily', '[[[');
+      localStorage.setItem('kus.m', JSON.stringify({ seq: 7, act: [], open: ['waffle'], owed: 0 }));
+      localStorage.setItem('kus.sugar', '123');`,
+  });
+  const r = await g.page.evaluate(() => ({ seq: window.__kus.M.seq, open: window.__kus.M.open.join(), sugar: window.__kus.sugar }));
+  assert(r.seq >= 7 && r.open === 'waffle', `missions after a broken kus.set did not load: ${JSON.stringify(r)}`);
+  assert(r.sugar === 123, `the bank did not load: ${r.sugar}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 test('run: a run is paid out once, however many times its end is called', async () => {
   const g = await open();
   const r = await g.page.evaluate(`(() => { ${QUIET}

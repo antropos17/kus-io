@@ -145,60 +145,44 @@ function start(data) {
   if (booted) return;
   booted = true;
   data = data || {};
-  let nm = typeof data.name === 'string' ? data.name : '';
-  if (!nm)
-    try {
-      nm = localStorage.getItem('kus.name') || '';
-    } catch (e) {}
+  const nm = (typeof data.name === 'string' && data.name) || save.str('kus.name', '');
   nick.value = isDefName(nm) ? '' : nm; // an old save kept the default name: show the empty field instead
-  let col = Number.isInteger(data.color) ? data.color : -1;
-  if (col < 0)
-    try {
-      const c = parseInt(localStorage.getItem('kus.color'), 10);
-      if (c >= 0) col = c;
-    } catch (e) {}
+  const col = Number.isInteger(data.color) && data.color >= 0 ? data.color : save.int('kus.color', -1);
   if (col >= 0 && col < PALS.length) chosen = col;
-  let stored = 0;
-  try {
-    stored = parseInt(localStorage.getItem('kus.best'), 10) || 0;
-    chosenHat = localStorage.getItem('kus.hat') || 'none';
-    chosenEyes = localStorage.getItem('kus.eyes') || 'none';
-    chosenTrail = localStorage.getItem('kus.trail') || 'none';
-    chosenTray = localStorage.getItem('kus.tray') || 'choco';
-    chosenSkin = localStorage.getItem('kus.skin') || 'plain';
-    if (localStorage.getItem('kus.lbmin') === '1') $('board').classList.add('min');
-  } catch (e) {}
+  const stored = save.int('kus.best');
+  chosenHat = save.str('kus.hat') || 'none';
+  chosenEyes = save.str('kus.eyes') || 'none';
+  chosenTrail = save.str('kus.trail') || 'none';
+  chosenTray = save.str('kus.tray') || 'choco';
+  chosenSkin = save.str('kus.skin') || 'plain';
+  if (save.str('kus.lbmin') === '1') $('board').classList.add('min');
   if (typeof data.skin === 'string') chosenSkin = data.skin;
   if (typeof data.hat === 'string') chosenHat = data.hat;
   best = Math.max(+data.best || 0, stored);
-  try {
-    best3 = parseInt(localStorage.getItem('kus.best3'), 10) || 0;
-    const md = localStorage.getItem('kus.mode');
-    if (md === 't3' || md === 'daily') mode = md;
-    const st = JSON.parse(localStorage.getItem('kus.set') || '{}');
-    if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
-    if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
-    SET.fps = st.fps === true;
-    const dv = localStorage.getItem('kus.diff');
-    if (DIFFS[dv]) diff = dv;
-    const sn = JSON.parse(localStorage.getItem('kus.seen') || '{}');
-    if (sn && typeof sn === 'object') seen = sn;
-    if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
-    const m = JSON.parse(localStorage.getItem('kus.m') || 'null');
-    if (m && Array.isArray(m.act) && Array.isArray(m.open)) {
-      M.seq = m.seq | 0;
-      M.act = m.act.filter((x) => x && typeof x.type === 'string' && x.need > 0);
-      M.open = m.open.filter((x) => typeof x === 'string');
-      M.owed = Math.max(0, m.owed | 0);
-    }
-  } catch (e) {}
+  best3 = save.int('kus.best3');
+  const md = save.str('kus.mode');
+  if (md === 't3' || md === 'daily') mode = md;
+  const st = save.json('kus.set', {});
+  if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
+  if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
+  SET.fps = st.fps === true;
+  if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
+  const dv = save.str('kus.diff');
+  if (DIFFS[dv]) diff = dv;
+  const sn = save.json('kus.seen');
+  if (sn && typeof sn === 'object') seen = sn;
+  const m = save.json('kus.m');
+  if (m && Array.isArray(m.act) && Array.isArray(m.open)) {
+    M.seq = m.seq | 0;
+    M.act = m.act.filter((x) => x && typeof x.type === 'string' && x.need > 0);
+    M.open = m.open.filter((x) => typeof x === 'string');
+    M.owed = Math.max(0, m.owed | 0);
+  }
   loadOwn(best);
   ledgerLoad(); // missions finished in a run the app never got to end (closed, or killed in the background): their sugar is still yours
   rollMissions();
   newcomer = best <= 0 && best3 <= 0; // the end of every run writes kus.best, so its absence means no run was ever finished
-  try {
-    if (localStorage.getItem('kus.best') !== null) newcomer = false;
-  } catch (e) {}
+  if (save.has('kus.best')) newcomer = false;
   if (newcomer) {
     mode = 'free';
     diff = 'normal';

@@ -149,10 +149,8 @@ function runEnd() {
     for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
     M.act = M.act.filter((m) => !(m.idle >= MIS_IDLE));
   }
-  try {
-    localStorage.setItem('kus.best', String(best));
-    localStorage.setItem('kus.best3', String(best3));
-  } catch (e) {}
+  save.set('kus.best', String(best));
+  save.set('kus.best3', String(best3));
   saveM();
   renderHats();
   if (tutor) tutor.prey.tame = false;

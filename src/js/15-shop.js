@@ -11,10 +11,7 @@ let adBusy = false,
   lateMsg = '';
 shopBtn.classList.toggle('hidden', !NATIVE);
 function adsSeen() {
-  let a = null;
-  try {
-    a = JSON.parse(localStorage.getItem('kus.ads') || 'null');
-  } catch (e) {}
+  const a = save.json('kus.ads');
   return a && a.d === dayKey(new Date()) ? a.n | 0 : 0; // a new local day starts from zero
 }
 function adsLeft() {
@@ -79,9 +76,7 @@ async function adWatch() {
   let key = 'ad.err';
   if (r === 'reward') {
     ledgerAdd(AD_SUGAR);
-    try {
-      localStorage.setItem('kus.ads', JSON.stringify({ d: dayKey(new Date()), n: adsSeen() + 1 }));
-    } catch (e) {}
+    save.set('kus.ads', { d: dayKey(new Date()), n: adsSeen() + 1 });
     Sfx.power();
     key = 'ad.got';
   } else if (r === 'closed') key = 'ad.closed';
@@ -102,17 +97,12 @@ function credit(id, tx) {
   // true when it paid; a transaction already paid (from buy or onPurchase, before or after a restart) pays nothing
   const p = PACKS.find((q) => q.id === id);
   if (!p) return false;
-  let seen = [];
-  try {
-    seen = JSON.parse(localStorage.getItem('kus.tx') || '[]') || [];
-  } catch (e) {}
+  const seen = [].concat(save.json('kus.tx', []));
   if (tx && seen.includes(tx)) return false;
   ledgerAdd(p.sugar);
   if (tx) {
     seen.push(tx);
-    try {
-      localStorage.setItem('kus.tx', JSON.stringify(seen.slice(-50)));
-    } catch (e) {}
+    save.set('kus.tx', seen.slice(-50));
   }
   Sfx.power();
   return true;

@@ -56,10 +56,10 @@ const daysWord = (n) => t('days', n);
 
 // kus.daily: the last day played, the best of that day, days in a row, the longest run of days, the last missed day a freeze forgave
 let dailyRec = { d: 0, best: 0, streak: 0, top: 0, fz: 0 };
-try {
-  const v = JSON.parse(localStorage.getItem('kus.daily') || 'null');
+{
+  const v = save.json('kus.daily');
   if (v && v.d > 0) dailyRec = { d: v.d | 0, best: v.best | 0, streak: v.streak | 0, top: v.top | 0, fz: v.fz | 0 };
-} catch (e) {}
+}
 const FREEZE_DAYS = 7; // one missed day is forgiven, then the next one only this many days after it
 const dailyBest = (k) => (dailyRec.d === k ? dailyRec.best : 0);
 // coming back on day k after missing exactly the day before it, with the freeze ready
@@ -81,9 +81,7 @@ function dailySave(k, score) {
     r.best = score;
   }
   r.top = Math.max(r.top, r.streak);
-  try {
-    localStorage.setItem('kus.daily', JSON.stringify(r));
-  } catch (e) {}
+  save.set('kus.daily', r);
   return froze;
 }
 const chalToday = () => !!(challenge && challenge.d && challenge.d === todayKey()); // a challenge for today's candy

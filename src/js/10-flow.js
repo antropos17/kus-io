@@ -46,9 +46,7 @@ const MTYPES = [
 ];
 const skinOpen = (id) => owns('skin', id);
 function saveM() {
-  try {
-    localStorage.setItem('kus.m', JSON.stringify(M));
-  } catch (e) {}
+  save.set('kus.m', M);
 }
 function rollMissions() {
   // finished missions make way for new ones, each a little bigger than the last of its kind
@@ -242,16 +240,14 @@ function startGame() {
   Sfx.init();
   const typed = (nick.value || '').trim().slice(0, 14),
     name = typed || t('defName');
-  try {
-    localStorage.setItem('kus.name', typed); // the default is never saved: it follows the language
-    localStorage.setItem('kus.color', String(chosen));
-    localStorage.setItem('kus.hat', chosenHat);
-    localStorage.setItem('kus.eyes', chosenEyes);
-    localStorage.setItem('kus.trail', chosenTrail);
-    localStorage.setItem('kus.skin', chosenSkin);
-    localStorage.setItem('kus.mode', mode);
-    localStorage.setItem('kus.diff', diffPick || diff);
-  } catch (e) {}
+  save.set('kus.name', typed); // the default is never saved: it follows the language
+  save.set('kus.color', String(chosen));
+  save.set('kus.hat', chosenHat);
+  save.set('kus.eyes', chosenEyes);
+  save.set('kus.trail', chosenTrail);
+  save.set('kus.skin', chosenSkin);
+  save.set('kus.mode', mode);
+  save.set('kus.diff', diffPick || diff);
   fixDiff();
   clearAsk();
   runStart();
@@ -556,9 +552,7 @@ function updateHUD(dt) {
       if (seen[key]) return;
       seen[key] = 1;
       addFeed(html, 6500);
-      try {
-        localStorage.setItem('kus.seen', JSON.stringify(seen));
-      } catch (e) {}
+      save.set('kus.seen', seen);
     };
     if (tutor) {
       // the first run: say how to bite once the snack is really within reach, then let it be an ordinary candy

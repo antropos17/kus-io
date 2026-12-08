@@ -30,9 +30,7 @@ const owns = (slot, id) => {
   return !e[1] || own[slot].includes(id) || (slot === 'skin' && M.open.includes(id));
 };
 function saveOwn() {
-  try {
-    localStorage.setItem('kus.own', JSON.stringify({ v: 1, ...own }));
-  } catch (e) {}
+  save.set('kus.own', { v: 1, ...own });
 }
 function buyItem(slot, id) {
   const price = priceOf(slot, id);
@@ -42,10 +40,7 @@ function buyItem(slot, id) {
   return true;
 }
 function loadOwn(bestStored) {
-  let raw = null;
-  try {
-    raw = JSON.parse(localStorage.getItem('kus.own'));
-  } catch (e) {}
+  const raw = save.json('kus.own');
   const ok = !!raw && typeof raw === 'object' && raw.v === 1;
   const add = (slot, id) => {
     const e = wardrobeItem(slot, id);

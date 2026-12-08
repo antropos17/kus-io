@@ -19,9 +19,7 @@ function applySet() {
     probe = null;
     resize();
   } // 'auto' leaves it to adapt()
-  try {
-    localStorage.setItem('kus.set', JSON.stringify(SET));
-  } catch (e) {}
+  save.set('kus.set', SET);
   renderSecs();
 }
 const setBox = $('setBox');
@@ -34,9 +32,7 @@ for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.d
 $('langSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.v === LANG) return;
-  try {
-    localStorage.setItem('kus.lang', b.dataset.v);
-  } catch (e) {}
+  save.set('kus.lang', b.dataset.v);
   location.reload();
 });
 function openPause() {

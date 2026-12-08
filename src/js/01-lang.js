@@ -3,10 +3,8 @@
 // phone's language: ru, be and kk phones get Russian.
 // Switching reloads the page, so everything is drawn once in one language and nothing needs re-rendering.
 const LANG = (() => {
-  try {
-    const s = localStorage.getItem('kus.lang');
-    if (s === 'ru' || s === 'en') return s;
-  } catch (e) {}
+  const s = save.str('kus.lang');
+  if (s === 'ru' || s === 'en') return s;
   const q = /[?&]lang=(ru|en)(?:&|#|$)/.exec(location.search); // the English page en/ sends players here with ?lang=en
   if (q) return q[1];
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
