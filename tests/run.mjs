@@ -70,6 +70,9 @@ const QUIET = `const k = window.__kus, P = k.player; k.pause(true);
   for (const key in k.CHEAT) k.CHEAT[key] = key === 'speed' ? 1 : false;
   for (const b of k.blobs) if (b !== P) { b.x = (P.x < 2000 ? 3400 : 300) + Math.random() * 300; b.y = P.y < 2000 ? 3700 : 300; b.resetPoints(); } // the corner across from the player: it may have spawned in any of them
   P.spawnT = 0;`;
+// QUIET parks the bots once, but new ones keep coming (the respawn queue, hedgehogs topping up, a stage's piranha raid) and walk
+// in on a scripted fight in a few seconds. Called every frame, away(...keep) sends every other body near the player back to a corner.
+const AWAY = `const away = (...keep) => { for (const b of k.blobs) if (b !== P && !keep.includes(b) && Math.hypot(b.x - P.x, b.y - P.y) < 900) k.place(b, 300 + Math.random() * 300, 300); };`;
 
 test('boot: menu and a new game start without errors (desktop and phone)', async () => {
   for (const opt of [{}, { width: 390, height: 844, touch: true, dpr: 3 }, { width: 844, height: 390, touch: true, dpr: 3 }]) {
@@ -292,20 +295,20 @@ test('bite rules: hedgehog spines, cake cherry, shield', async () => {
 
 test('streak, jelly wobble and swallowing whole', async () => {
   const g = await open();
-  const r = await g.page.evaluate(`(() => { ${QUIET} const out = {};
+  const r = await g.page.evaluate(`(() => { ${QUIET} ${AWAY} const out = {};
     P.mass = 120; for (let i = 0; i < 40; i++) k.update(1/60);
     const V = k.spawnBot(400); V.ai = null; V.spawnT = 0; for (let i = 0; i < 30; i++) k.update(1/60);
     // the game ran on its own for a moment before the pause and may have started a streak already: clear it the way it lapses
     P.combo = 0; P.comboT = 0;
     let last = P.stats.bites, sq = 0, rip = false; out.combos = [];
     for (let n = 0; n < 4; n++) { k.place(V, 2000, 1500, 0); k.place(P, 2000 - V.Rs - P.Rs + 4, 1500, 0); V.wounds.length = 0; P.biteCd = 0; let f = 0;
-      while (f < 90 && P.stats.bites === last) { P.tx = V.x; P.ty = V.y; V.tx = V.x; V.ty = V.y; V.biteCd = 9; k.update(1/60); f++; sq = Math.max(sq, Math.abs(V.sq)); if (V.rip) rip = true; }
+      while (f < 90 && P.stats.bites === last) { away(V); P.tx = V.x; P.ty = V.y; V.tx = V.x; V.ty = V.y; V.biteCd = 9; k.update(1/60); f++; sq = Math.max(sq, Math.abs(V.sq)); if (V.rip) rip = true; }
       last = P.stats.bites; out.combos.push(P.combo); }
     out.sq = sq; out.rip = rip;
     for (const b of k.blobs) if (b === V) b.alive = false; for (let i = 0; i < 5; i++) k.update(1/60);
     const S = k.spawnBot(20); S.ai = null; S.spawnT = 0; P.mass = 400; for (let i = 0; i < 30; i++) k.update(1/60);
     k.place(P, 2000, 2500, 0); k.place(S, 2000 + P.Rs + S.Rs - 4, 2500, 0); P.biteCd = 0; const m0 = P.mass, k0 = P.stats.kills;
-    for (let i = 0; i < 120; i++) { P.tx = S.x; P.ty = S.y; k.update(1/60); }
+    for (let i = 0; i < 120; i++) { away(S); P.tx = S.x; P.ty = S.y; k.update(1/60); }
     out.kills = P.stats.kills - k0; out.gain = P.mass - m0; out.finite = Number.isFinite(P.x + P.sq + k.cam.z + k.cam.kx); return out; })()`);
   assert(r.combos.join() === '1,2,3,4', `streak should count 1,2,3,4, got ${r.combos}`);
   assert(r.sq > 0.01 && r.rip, 'a bite must make the victim wobble and ripple');
