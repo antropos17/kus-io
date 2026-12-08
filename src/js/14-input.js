@@ -101,6 +101,14 @@ dashEl.addEventListener('click', (e) => {
 }); // keyboard activation
 addEventListener('keydown', (e) => {
   Sfx.init();
+  if (e.key === 'F11' || (e.key === 'Enter' && e.altKey)) {
+    // full screen (16-settings), never a start or a bite
+    if (fsOk) {
+      e.preventDefault();
+      setFull(!document.fullscreenElement);
+    }
+    return;
+  }
   if (albumOpen()) {
     if (e.key === 'Escape') closeAlbum();
     return;

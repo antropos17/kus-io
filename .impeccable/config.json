@@ -10,7 +10,7 @@
           "src/style.css"
         ],
         "createdAt": "2026-12-01T08:53:37.365Z",
-        "reason": "Claude: L287 .sh::after is a chevron drawn with two borders and rotated, not a card accent"
+        "reason": "L287 .sh::after is a chevron drawn with two borders and rotated, not a card accent"
       },
       {
         "rule": "side-tab",
@@ -19,7 +19,7 @@
           "src/style.css"
         ],
         "createdAt": "2026-12-01T08:53:45.340Z",
-        "reason": "Claude: every hit is inset 0 -3px 0, a bottom lip that gives the game's candy tiles their thickness, not a side bar"
+        "reason": "every hit is inset 0 -3px 0, a bottom lip that gives the game's candy tiles their thickness, not a side bar"
       }
     ]
   }

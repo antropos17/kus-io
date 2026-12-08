@@ -540,6 +540,12 @@ body:not(.first) #menu .tag{display:none} /* the one line about the game is for 
 #menu #langSeg{margin-bottom:12px} /* the shared settings below start with a first-child heading (2px): keep the usual 12px after the language row */
 #fpsSeg{margin:8px 0 0}
 body:not(.touch) .tch{display:none} /* thumb-button settings mean nothing with a mouse (menu and pause) */
+body.touch .fsr{display:none} /* full screen is a PC setting (Steam); phones keep the browser's own */
+#resetBtn{margin-top:14px}
+.sb .help.about{margin:0}
+#resetBtn.armed{border-color:var(--berry);color:var(--berry)}
+.rst{margin:8px 2px 0;font:700 13px/1.35 var(--font);color:#7a5a49}
+.lic{max-height:240px;overflow:auto;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fbf3ea;color:#6f4f3f;font:600 11px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 body:not(.touch) #gfxSeg{margin-bottom:0}
 body:not(.touch) .tch+.grp{margin-top:2px}
 body.first #secLook .sh{display:none} /* first visit: the flavour row stands open, no head to fold it */
@@ -826,6 +832,18 @@ document.getElementById('nojs').style.display = 'none';
       <section class="sec later" id="secSet"><button class="sh" type="button" aria-expanded="false" aria-controls="secSetB"><span class="sk" data-t="sec.set">Настройки</span><span class="sv" id="sumSet"></span></button><div class="sb" id="secSetB"><!-- the language row stays here, never on the pause card: switching reloads the page -->
     <div class="grp lng" data-t="set.lang">Язык</div>
     <div class="seg2 lng" id="langSeg"><button type="button" data-v="ru" lang="ru">Русский</button><button type="button" data-v="en" lang="en">English</button></div>
+    <div id="rstBox"><!-- menu only, after the shared settings (setHome puts them above it) -->
+    <button id="resetBtn" class="btn2" type="button" data-t="set.reset">Сбросить прогресс</button>
+    <p id="rstNote" class="rst hidden" data-t="set.resetNote">Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.</p>
+    </div>
+    <div class="grp" data-t="sec.about">Об игре</div>
+    <ul class="help about">
+      <li><span data-th="about.game"><b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT</span></li>
+      <li><span data-th="about.fonts"><b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1</span></li>
+      <li><span data-th="about.sfx"><b>Звуки</b> сделаны в earshot (MIT)</span></li>
+    </ul>
+    <button id="licBtn" class="btn2" type="button" aria-expanded="false" aria-controls="licText" data-t="about.lic">Тексты лицензий</button>
+    <pre id="licText" class="lic hidden" tabindex="0"></pre>
       </div></section>
       <section class="sec later" id="secHelp"><button class="sh" type="button" aria-expanded="false" aria-controls="secHelpB"><span class="sk" data-t="sec.help">Как играть</span><span class="sv" data-t="help.sub">управление и советы</span></button><div class="sb" id="secHelpB">
     <ul class="help">
@@ -926,6 +944,8 @@ document.getElementById('nojs').style.display = 'none';
     <div class="grp" data-t="set.gfx">Графика</div>
     <div class="seg3" id="gfxSeg"><button type="button" data-v="auto" data-t="set.auto">Авто</button><button type="button" data-v="low" data-t="set.low">Лёгкая</button><button type="button" data-v="high" data-t="set.high">Полная</button></div>
     <div class="seg2" id="fpsSeg" role="group" aria-label="Счётчик кадров" data-ta="set.fps"><button type="button" data-v="0" data-t="set.fps0">Без счётчика кадров</button><button type="button" data-v="1" data-t="set.fps1">Показывать FPS</button></div>
+    <div class="grp fsr" data-t="set.screen">Экран</div>
+    <div class="seg2 fsr" id="fullSeg"><button type="button" data-v="0" data-t="set.win">В окне</button><button type="button" data-v="1" data-t="set.full">Весь экран</button></div>
     </div>
     <button id="resume" class="btn" type="button" data-t="btn.resume">Продолжить</button>
     <button id="pAdmin" class="btn2" type="button" data-t="adm.title">Админ-панель</button>
@@ -1101,9 +1121,10 @@ const intro = (() => {
 })();
 
 // ---------- saves: the one door to localStorage ----------
-// Every kus.* key is read and written here and nowhere else. Each read stands alone: a key that is missing, blocked
-// (Safari's private mode, a sandboxed frame) or holds broken JSON gives its default, and the keys read after it still
-// load. A write that the browser refuses (quota, private mode) is dropped: the game keeps running on what it has.
+// Every kus.* key is read and written here and nowhere else (a test checks). Each read stands alone: a key that is
+// missing, blocked (Safari's private mode, a sandboxed frame) or holds broken JSON gives its default, and the keys read
+// after it still load. A write that the browser refuses (quota, private mode) is dropped: the game keeps running on what
+// it has.
 const save = {
   str(k, def = null) {
     try {
@@ -1136,13 +1157,102 @@ const save = {
     try {
       localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
     } catch (e) {}
+    saveMirror.later();
   },
   del(k) {
     try {
       localStorage.removeItem(k);
     } catch (e) {}
+    saveMirror.later();
+  },
+  // every kus.* key now in storage
+  keys() {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf('kus.') === 0) out.push(k);
+      }
+    } catch (e) {}
+    return out;
   },
 };
+
+// ---------- the app's copy of the saves (Capacitor Preferences) ----------
+// A phone may clear the WebView's localStorage when space runs low. In the app every kus.* key is also kept in one
+// Preferences entry, kus.save, written half a second after a change and when the app goes to the background. A boot that
+// finds localStorage without kus.live (cleared by the system) and a copy that has it puts the copy back and reloads; any
+// other boot marks localStorage with kus.live and writes the copy from it (an update from a build without this layer
+// moves its saves over that way). On the web nothing here runs: later() returns at once.
+const saveMirror = (() => {
+  let pref = null;
+  try {
+    const c = window.Capacitor;
+    pref = (c && c.isNativePlatform && c.isNativePlatform() === true && c.Plugins && c.Plugins.Preferences) || null;
+  } catch (e) {}
+  let ready = false,
+    timer = 0;
+  const flush = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (!ready || !save.has('kus.live')) return; // cleared under the running page: keep the copy for the next boot
+    const o = {};
+    for (const k of save.keys()) o[k] = save.str(k);
+    pref.set({ key: 'kus.save', value: JSON.stringify(o) }).catch(() => {});
+  };
+  if (pref) {
+    document.addEventListener('visibilitychange', () => document.hidden && flush());
+    addEventListener('pagehide', flush);
+    pref
+      .get({ key: 'kus.save' })
+      .then((r) => {
+        let copy = null;
+        try {
+          copy = JSON.parse((r && r.value) || 'null');
+        } catch (e) {}
+        if (!save.has('kus.live') && copy && copy['kus.live']) {
+          try {
+            for (const k of save.keys()) localStorage.removeItem(k); // what this boot wrote over the empty storage
+            for (const k in copy) if (k.indexOf('kus.') === 0) localStorage.setItem(k, String(copy[k]));
+          } catch (e) {}
+          if (save.has('kus.live')) return location.reload();
+          return; // the storage does not keep what it is given: the copy stays as it is
+        }
+        try {
+          localStorage.setItem('kus.live', '1');
+        } catch (e) {}
+        ready = true;
+        flush();
+      })
+      .catch(() => {});
+  }
+  return {
+    on: !!pref,
+    later() {
+      if (ready && !timer) timer = setTimeout(flush, 500);
+    },
+  };
+})();
+
+// ---------- «Сбросить прогресс» ----------
+// The button (16-settings) only leaves the mark kus.wipe and reloads; the wipe runs here, before any file reads a save, so
+// whatever the old page wrote while unloading (missions on visibilitychange, for example) is wiped too.
+// Kept: the language, settings, name, flavour, mode, difficulty, the folded table and the shop's records (purchases
+// already credited, ads watched today).
+const KEEP_SAVES = [
+  'kus.lang',
+  'kus.set',
+  'kus.name',
+  'kus.color',
+  'kus.mode',
+  'kus.diff',
+  'kus.lbmin',
+  'kus.cheat',
+  'kus.tx',
+  'kus.ads',
+  'kus.live',
+];
+if (save.has('kus.wipe')) for (const k of save.keys()) if (KEEP_SAVES.indexOf(k) < 0) save.del(k);
 
 // ---------- helpers ----------
 const TAU = Math.PI * 2;
@@ -1225,6 +1335,14 @@ const STR = {
   'sec.set': ['Настройки', 'Settings'],
   'sec.help': ['Как играть', 'How to play'],
   'help.sub': ['управление и советы', 'controls and tips'],
+  'sec.about': ['Об игре', 'About'],
+  'about.game': ['<b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT', '<b>KUS.io</b> © 2026 Antropos7, game code under the MIT licence'],
+  'about.fonts': [
+    '<b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1',
+    '<b>Fonts</b> Nunito and Rubik Bubbles: SIL Open Font License 1.1',
+  ],
+  'about.sfx': ['<b>Звуки</b> сделаны в earshot (MIT)', '<b>Sounds</b> made with earshot (MIT)'],
+  'about.lic': ['Тексты лицензий', 'Licence texts'],
   'help.mouse': ['<b>Мышь</b>: куда смотрит пасть', '<b>Mouse</b>: where the mouth looks'],
   'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Bite!”</b>: a dash with a stronger bite'],
   'help.shift': [
@@ -1290,6 +1408,15 @@ const STR = {
   'set.fps': ['Счётчик кадров', 'Frame counter'],
   'set.fps0': ['Без счётчика кадров', 'No frame counter'],
   'set.fps1': ['Показывать FPS', 'Show FPS'],
+  'set.screen': ['Экран', 'Screen'],
+  'set.win': ['В окне', 'Windowed'],
+  'set.full': ['Весь экран', 'Full screen'],
+  'set.reset': ['Сбросить прогресс', 'Reset progress'],
+  'set.reset2': ['Нажми ещё раз, чтобы удалить', 'Press again to delete'],
+  'set.resetNote': [
+    'Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.',
+    'Sugar, wardrobe, album, missions and records will be deleted. Language and settings stay.',
+  ],
   'pause.menu': ['Выйти в меню', 'Quit to menu'],
   // the menu, missions, admin panel and candy of the day built in JS
   'a.mute': ['Выключить звук', 'Mute'],
@@ -2986,7 +3113,8 @@ const Sfx = {
   decodeMs: -1,
   init() {
     if (this.ac) {
-      if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+      // iOS leaves the context 'interrupted' after a call, Siri or an alarm: a tap brings it back like a suspended one
+      if (this.ac.state === 'suspended' || this.ac.state === 'interrupted') this.ac.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -3311,6 +3439,10 @@ const Sfx = {
     this.hiss(t, 5200, 2600, 0.7, 0.12 + 0.03 * k, 0.03, 'highpass', to);
   },
 };
+// back in the app after an interruption: iOS may let it resume without a tap (a suspended context stays as the ad left it)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Sfx.ac && Sfx.ac.state === 'interrupted') Sfx.ac.resume().catch(() => {});
+});
 
 // ---------- soft body ----------
 function woundProfile(u, w) {
@@ -11275,6 +11407,14 @@ dashEl.addEventListener('click', (e) => {
 }); // keyboard activation
 addEventListener('keydown', (e) => {
   Sfx.init();
+  if (e.key === 'F11' || (e.key === 'Enter' && e.altKey)) {
+    // full screen (16-settings), never a start or a bite
+    if (fsOk) {
+      e.preventDefault();
+      setFull(!document.fullscreenElement);
+    }
+    return;
+  }
   if (albumOpen()) {
     if (e.key === 'Escape') closeAlbum();
     return;
@@ -11989,7 +12129,7 @@ function applySet() {
 const setBox = $('setBox');
 function setHome(inMenu) {
   // one set of settings: in the menu's section while the menu is up, on the pause card during a run
-  if (inMenu) $('secSetB').appendChild(setBox);
+  if (inMenu) $('secSetB').insertBefore(setBox, $('rstBox'));
   else pauseEl.querySelector('.card').insertBefore(setBox, $('resume'));
 }
 for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === LANG));
@@ -12073,13 +12213,66 @@ document.addEventListener('visibilitychange', () => {
     openPause();
   }
 }); // switching apps must not get you eaten
+addEventListener('blur', () => openPause()); // nor Alt+Tab or the Steam overlay: a PC window keeps showing, so no visibilitychange
+// full screen on a PC (Steam, Steam Deck): the «Экран» row, F11 and Alt+Enter (14-input); phones and the app keep their own
+const fsOk = PLATFORM !== 'app' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+function setFull(on) {
+  try {
+    const p = on ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function renderFull() {
+  for (const b of $('fullSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === !!document.fullscreenElement));
+}
+if (!fsOk) for (const e of document.querySelectorAll('.fsr')) e.classList.add('hidden');
+$('fullSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) setFull(b.dataset.v === '1');
+});
+document.addEventListener('fullscreenchange', renderFull);
+renderFull();
+// «Сбросить прогресс» in the menu's settings: the first press asks (for 5 s), a second one at least 0.4 s later
+// (not the same double click) marks the saves for the wipe in 00-save and reloads
+const rstBtn = $('resetBtn');
+let rstAt = 0,
+  rstTimer = 0;
+function rstDisarm() {
+  rstAt = 0;
+  clearTimeout(rstTimer);
+  rstBtn.textContent = t('set.reset');
+  rstBtn.classList.remove('armed');
+  $('rstNote').classList.add('hidden');
+}
+rstBtn.addEventListener('click', () => {
+  if (!rstAt) {
+    rstAt = performance.now();
+    rstBtn.textContent = t('set.reset2');
+    rstBtn.classList.add('armed');
+    $('rstNote').classList.remove('hidden');
+    rstTimer = setTimeout(rstDisarm, 5000);
+    return;
+  }
+  if (performance.now() - rstAt < 400) return;
+  save.set('kus.wipe', '1');
+  location.reload();
+});
+// «Об игре»: the licence texts are the ones embedded with the fonts (the first comment of the page's style)
+$('licBtn').addEventListener('click', () => {
+  const box = $('licText'),
+    show = box.classList.contains('hidden');
+  if (show && !box.textContent) {
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).find((s) => s.indexOf('SIL OPEN FONT LICENSE') >= 0) || '',
+      m = css.match(/\/\*([\s\S]*?)\*\//);
+    box.textContent = m ? m[1].replace(/^[^\n]*\n/, '').trim() : '';
+  }
+  box.classList.toggle('hidden', !show);
+  $('licBtn').setAttribute('aria-expanded', String(show));
+});
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
-// this page's own address on the web unless it is opened from disk or inside a preview
+// this page's own address on the web unless it is opened from disk
 function shareBase() {
-  const base =
-    PLATFORM === 'web' && /^https?:$/.test(location.protocol) && !/claude|anthropic/i.test(location.hostname)
-      ? location.origin + location.pathname
-      : PUBLIC_URL;
+  const base = PLATFORM === 'web' && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_URL;
   // in English the link opens en/: chats show its English preview (BITE.io), and it brings the friend here with ?lang=en
   return LANG === 'en' ? base.replace(/index\.html$/, '').replace(/\/?$/, '/') + 'en/' : base;
 }
@@ -12134,6 +12327,21 @@ function shareWin() {
     box.classList.remove('hidden');
   }
 }
+
+// ---------- the phone app's system: Android «Назад» and the share sheet (Capacitor plugins App and Share) ----------
+// «Назад» does what the gamepad's B and Esc do: a window closes (the pause resumes the run), a run pauses, the end card
+// goes to the menu, and the menu leaves the app. Android's WebView has no navigator.share: the Share plugin stands in.
+const CAP = PLATFORM === 'app' ? window.Capacitor.Plugins || {} : {};
+function sysBack() {
+  const root = padRoot();
+  if (root && root.id === 'menu') return CAP.App.exitApp();
+  if (root && root.id === 'over') return toMenu();
+  if (root && root.id === 'adm') return closeAdmin();
+  if (root) return padBack(root);
+  if (state === 'play') openPause();
+}
+if (CAP.App) CAP.App.addListener('backButton', sysBack);
+if (CAP.Share && !navigator.share) navigator.share = (d) => CAP.Share.share({ title: d.title, text: d.text, url: d.url, dialogTitle: d.title });
 
 // ---------- trophy: the live glaze frame on the win card ----------
 // A canvas over #over .card, 24 px wider on each side. The card is DOM and its CSS mask (.card.trophy) bites the top-right
@@ -12872,24 +13080,20 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-function start(data) {
+function start() {
   if (booted) return;
   booted = true;
-  data = data || {};
-  const nm = (typeof data.name === 'string' && data.name) || save.str('kus.name', '');
+  const nm = save.str('kus.name', '');
   nick.value = isDefName(nm) ? '' : nm; // an old save kept the default name: show the empty field instead
-  const col = Number.isInteger(data.color) && data.color >= 0 ? data.color : save.int('kus.color', -1);
+  const col = save.int('kus.color', -1);
   if (col >= 0 && col < PALS.length) chosen = col;
-  const stored = save.int('kus.best');
+  best = Math.max(0, save.int('kus.best'));
   chosenHat = save.str('kus.hat') || 'none';
   chosenEyes = save.str('kus.eyes') || 'none';
   chosenTrail = save.str('kus.trail') || 'none';
   chosenTray = save.str('kus.tray') || 'choco';
   chosenSkin = save.str('kus.skin') || 'plain';
   if (save.str('kus.lbmin') === '1') $('board').classList.add('min');
-  if (typeof data.skin === 'string') chosenSkin = data.skin;
-  if (typeof data.hat === 'string') chosenHat = data.hat;
-  best = Math.max(+data.best || 0, stored);
   best3 = save.int('kus.best3');
   const md = save.str('kus.mode');
   if (md === 't3' || md === 'daily') mode = md;
@@ -12954,6 +13158,7 @@ function start(data) {
 }
 window.__kus = {
   PLATFORM,
+  save,
   pad,
   PAD,
   padPoll,
@@ -13286,10 +13491,7 @@ if (/tgWebApp/.test(location.hash) || window.TelegramWebviewProxy) {
   };
   document.head.appendChild(sc);
 }
-const hot = window.claude && window.claude.hot;
-if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => ({ name: nick.value, color: chosen, best, hat: chosenHat, skin: chosenSkin }));
-if (hot && typeof hot.ready === 'function') hot.ready(start);
-else start((hot && hot.data) || {});
+start();
 }
 </script>
 </body>

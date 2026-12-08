@@ -239,10 +239,7 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
           small: q && q.mass < P.mass / 2,
         };
       });
-      assert(
-        p.state === 'play' && p.name === (locale === 'en-US' ? 'Biter' : 'Кусака'),
-        `Play with an empty name: state ${p.state}, name ${p.name}`,
-      );
+      assert(p.state === 'play' && p.name === (locale === 'en-US' ? 'Biter' : 'Кусака'), `Play with an empty name: state ${p.state}, name ${p.name}`);
       assert(p.diff === 'normal' && p.mode === 'free', `first run must be normal and free, got ${p.diff}/${p.mode}`);
       assert(p.gap !== null && p.gap < 120 && p.small, `no small snack in front of the new player (gap ${p.gap})`);
       await g.page.tap('#pauseBtn');
@@ -262,7 +259,7 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
     }
 });
 
-test('first visit: a hungry bot right next to the newcomer\'s snack leaves it for the player', async () => {
+test("first visit: a hungry bot right next to the newcomer's snack leaves it for the player", async () => {
   const g = await open();
   const r = await g.page.evaluate(`(() => { ${QUIET}
     const S = k.spawnBot(14), B = k.spawnBot(60);
@@ -2140,7 +2137,10 @@ test('daily: best of the day and days in a row, two missed days break the streak
   assert(r.b.best === 70 && r.b.streak === 2 && r.overB.includes('2 дня подряд'), `next day: ${JSON.stringify(r.b)} "${r.overB}"`);
   assert(r.c.streak === 3 && r.c.top === 3, `third day: ${JSON.stringify(r.c)}`);
   assert(r.gone === 0, 'two missed days must show no streak');
-  assert(r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3') && !r.overD.includes('❄'), `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`);
+  assert(
+    r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3') && !r.overD.includes('❄'),
+    `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`,
+  );
   assert(r.saved && r.saved.d === 20261128 && r.saved.best === 60 && r.saved.fz === 0, `kus.daily: ${JSON.stringify(r.saved)}`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
@@ -2159,7 +2159,10 @@ test('daily: a freeze forgives one missed day, then not again for 7 days', async
     out.saved = JSON.parse(localStorage.getItem('kus.daily'));
     localStorage.removeItem('kus.daily'); return out; })()`);
   assert(r.kept === 3, `a single missed day must keep the streak on show: ${r.kept}`);
-  assert(r.a.streak === 4 && r.a.fz === 20261126 && r.overA.includes('4 дня подряд') && r.overA.includes('❄ пропуск прощён'), `forgiven: ${JSON.stringify(r.a)} "${r.overA}"`);
+  assert(
+    r.a.streak === 4 && r.a.fz === 20261126 && r.overA.includes('4 дня подряд') && r.overA.includes('❄ пропуск прощён'),
+    `forgiven: ${JSON.stringify(r.a)} "${r.overA}"`,
+  );
   assert(!r.overA2.includes('❄') && !r.overB.includes('❄'), `the note is for the forgiving run only: "${r.overA2}" "${r.overB}"`);
   assert(r.gone === 0 && r.c.streak === 1 && r.c.fz === 20261126, `a second miss inside the week breaks it: ${r.gone} ${JSON.stringify(r.c)}`);
   assert(r.d.streak === 4 && r.d.fz === 20261203 && r.d.top === 5, `a week later the freeze is back: ${JSON.stringify(r.d)}`);
@@ -4015,7 +4018,9 @@ test('lang: the og and README screenshot tools pin their language on any machine
     const src = readFileSync(join(root, f), 'utf8'),
       opens = src.match(/new(?:Page|Context)\(\{[^\n]*/g) || [], // the whole call line: the options hold nested objects
       // og.mjs makes og.png in Russian and og-en.png (node tools/og.mjs en) in English, never in the machine's language
-      pinned = (o) => o.includes("locale: 'ru-RU'") || (f === 'tools/og.mjs' && o.includes('locale: LOCALE') && src.includes("const LOCALE = EN ? 'en-US' : 'ru-RU';"));
+      pinned = (o) =>
+        o.includes("locale: 'ru-RU'") ||
+        (f === 'tools/og.mjs' && o.includes('locale: LOCALE') && src.includes("const LOCALE = EN ? 'en-US' : 'ru-RU';"));
     assert(opens.length && opens.every(pinned), `${f}: a browser page without a fixed locale: ${opens.join(' | ')}`);
   }
 });
@@ -4196,7 +4201,12 @@ test('icons: the tab and home-screen icons are the store picture; the store icon
   assert(tool.includes('const SAFE = 66 / 108 / 2;'), 'tools/icons.mjs no longer fits the O to the 66/108 safe circle');
   const page = await browser.newPage();
   const file = (n) => readFileSync(join(root, 'store', n));
-  for (const [n, size] of [['icon-only.png', 1024], ['icon-background.png', 1024], ['play-512.png', 512], ['splash.png', 2732]]) {
+  for (const [n, size] of [
+    ['icon-only.png', 1024],
+    ['icon-background.png', 1024],
+    ['play-512.png', 512],
+    ['splash.png', 2732],
+  ]) {
     const png = file(n);
     assert(png.readUInt32BE(16) === size && png.readUInt32BE(20) === size && png[25] === 2, `store/${n}: not ${size}x${size} without alpha`);
   }
@@ -5569,6 +5579,265 @@ test('packs: a buy with no answer unlocks the buttons after buyWait and still pa
   assert(o.on && o.slow && o.early === 0 && o.paid === 5000, JSON.stringify(o));
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
+});
+
+test('store: a window losing focus pauses the run; F11 and Alt+Enter toggle full screen and never start a run', async () => {
+  const g = await open();
+  await g.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await g.page.waitForTimeout(100);
+  const paused = await g.page.evaluate(() => !document.getElementById('pause').classList.contains('hidden'));
+  assert(paused, 'a blurred window must open the pause');
+  await g.close();
+  const m = await open({ play: false, returning: true });
+  const full = () =>
+    m.page.evaluate(() => ({
+      el: !!document.fullscreenElement,
+      pressed: document.querySelector('#fullSeg [aria-pressed="true"]').dataset.v,
+      state: window.__kus.state,
+    }));
+  await m.page.keyboard.press('Alt+Enter');
+  await m.page.waitForTimeout(400);
+  const on = await full();
+  assert(on.el && on.pressed === '1' && on.state !== 'play', `Alt+Enter must go full screen and not start a run: ${JSON.stringify(on)}`);
+  await m.page.keyboard.press('F11');
+  await m.page.waitForTimeout(400);
+  const off = await full();
+  assert(!off.el && off.pressed === '0', `F11 must leave full screen: ${JSON.stringify(off)}`);
+  await m.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await m.page.waitForTimeout(300);
+  await m.page.click('#fullSeg [data-v="1"]');
+  await m.page.waitForTimeout(400);
+  const row = await full();
+  assert(row.el && row.pressed === '1', `«Весь экран» must go full screen: ${JSON.stringify(row)}`);
+  assert(m.errors.length === 0, m.errors.join(' | '));
+  await m.close();
+  const ph = await open({ width: 390, height: 844, touch: true, play: false, returning: true });
+  const shown = await ph.page.evaluate(() => [...document.querySelectorAll('.fsr')].filter((e) => e.offsetParent !== null).length);
+  assert(shown === 0, `the full-screen row must not show on a phone (${shown} visible)`);
+  await ph.close();
+});
+
+test('store: «Сбросить прогресс» asks first, then wipes the progress and keeps the language and settings', async () => {
+  const g = await open({ play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => {
+    const put = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    put('kus.best', '300');
+    put('kus.sugar', '500');
+    put('kus.own', { hat: ['crown'] });
+    put('kus.hat', 'crown');
+    put('kus.album', { c: { Мусс: 1 }, r: [] });
+    put('kus.lang', 'ru');
+    put('kus.set', { lefty: false, bs: 1, gfx: 'low', fps: true, hv: 2 });
+    put('kus.name', 'Сеня');
+    put('kus.tx', ['t1']);
+    put('other.key', 'x');
+  });
+  await g.page.reload();
+  await g.page.waitForTimeout(600);
+  await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await g.page.waitForTimeout(400);
+  await g.page.click('#resetBtn');
+  const asked = await g.page.evaluate(() => ({
+    text: document.getElementById('resetBtn').textContent,
+    note: !document.getElementById('rstNote').classList.contains('hidden'),
+    sugar: localStorage.getItem('kus.sugar'),
+  }));
+  assert(
+    asked.text === 'Нажми ещё раз, чтобы удалить' && asked.note && asked.sugar === '500',
+    `the first press must only ask: ${JSON.stringify(asked)}`,
+  );
+  await g.page.evaluate(() => document.getElementById('resetBtn').click()); // the same double click: ignored
+  await g.page.waitForTimeout(100);
+  assert((await g.page.evaluate(() => localStorage.getItem('kus.wipe'))) === null, 'a press within 0.4 s must not reset');
+  await g.page.waitForTimeout(400);
+  await Promise.all([g.page.waitForEvent('load'), g.page.click('#resetBtn')]);
+  await g.page.waitForTimeout(600);
+  const after = await g.page.evaluate(() => {
+    const o = {};
+    for (const k of [
+      'kus.best',
+      'kus.sugar',
+      'kus.own',
+      'kus.hat',
+      'kus.album',
+      'kus.wipe',
+      'kus.lang',
+      'kus.set',
+      'kus.name',
+      'kus.tx',
+      'other.key',
+    ])
+      o[k] = localStorage.getItem(k);
+    o.first = document.body.classList.contains('first');
+    return o;
+  });
+  for (const k of ['kus.best', 'kus.sugar', 'kus.hat', 'kus.album', 'kus.wipe'])
+    assert(after[k] === null, `${k} must be wiped: ${JSON.stringify(after)}`);
+  assert(!/crown/.test(after['kus.own'] || ''), `bought items must be wiped (boot writes an empty wardrobe): ${after['kus.own']}`);
+  for (const k of ['kus.lang', 'kus.set', 'kus.name', 'kus.tx', 'other.key']) assert(after[k] !== null, `${k} must stay: ${JSON.stringify(after)}`);
+  assert(after.first, 'after a reset the game starts as on the first visit');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('store: «Об игре» in the settings shows the fonts’ OFL texts in both languages', async () => {
+  for (const locale of ['ru-RU', 'en-US']) {
+    const g = await open({ play: false, returning: true, locale });
+    await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+    await g.page.waitForTimeout(300);
+    await g.page.click('#licBtn');
+    const o = await g.page.evaluate(() => ({
+      text: document.getElementById('licText').textContent,
+      shown: document.getElementById('licText').offsetParent !== null,
+      exp: document.getElementById('licBtn').getAttribute('aria-expanded'),
+    }));
+    assert(o.shown && o.exp === 'true', `the licence box must open (${locale})`);
+    assert(
+      /SIL OPEN FONT LICENSE Version 1\.1/.test(o.text) && /Nunito/.test(o.text) && /Rubik Bubbles/.test(o.text),
+      `the OFL text with both fonts (${locale})`,
+    );
+    assert(!/GENERATED/.test(o.text), 'the build note is not part of the licence text');
+    assert(g.errors.length === 0, g.errors.join(' | '));
+    await g.close();
+  }
+});
+
+test('sound: an interrupted context (iOS) resumes on the next tap and on return to the app; a suspended one waits for a tap', async () => {
+  const g = await open({ play: false, returning: true });
+  const o = await g.page.evaluate(() => {
+    const S = window.__kus.Sfx;
+    S.init();
+    const real = S.ac,
+      fake = {
+        state: 'interrupted',
+        n: 0,
+        resume() {
+          this.n++;
+          return Promise.resolve();
+        },
+      };
+    S.ac = fake;
+    S.init();
+    const tap = fake.n;
+    document.dispatchEvent(new Event('visibilitychange'));
+    const back = fake.n;
+    fake.state = 'suspended';
+    document.dispatchEvent(new Event('visibilitychange'));
+    const susp = fake.n;
+    S.ac = real;
+    return { tap, back, susp };
+  });
+  assert(o.tap === 1 && o.back === 2 && o.susp === 2, JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+// a phone app with the Preferences, App and Share plugins. Preferences live in sessionStorage, so they outlast a
+// cleared localStorage and a reload; __plug.back is the backButton listener the game gave App
+const PLUGFAKE = `window.__plug = { exit: 0, back: null, shared: [] };
+window.Capacitor = { isNativePlatform: () => true, Plugins: {
+  Preferences: {
+    get: (o) => Promise.resolve({ value: sessionStorage.getItem('pref.' + o.key) }),
+    set: (o) => (sessionStorage.setItem('pref.' + o.key, o.value), Promise.resolve()),
+  },
+  App: { addListener: (ev, cb) => { if (ev === 'backButton') __plug.back = cb; return Promise.resolve({ remove() {} }); }, exitApp: () => { __plug.exit++; } },
+  Share: { share: (d) => (__plug.shared.push(d), Promise.resolve({})) },
+} };`;
+// Chrome can drop a file:// page's localStorage writes across a reload (about one reload in ten here): tests that reload
+// serve the page from an https address instead, as Pages and the app do
+const RELOADABLE = 'https://kus.test';
+const copyOf = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('pref.kus.save') || 'null'));
+
+test('saves: in the app every kus.* change reaches the Preferences copy, and a cleared localStorage comes back from it', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => {
+    window.__kus.save.set('kus.sugar', '1234');
+    window.__kus.save.set('other.key', 'x');
+  });
+  await g.page.waitForTimeout(800);
+  const c1 = await copyOf(g.page);
+  assert(c1 && c1['kus.sugar'] === '1234' && c1['kus.live'] === '1' && !('other.key' in c1), `the copy: ${JSON.stringify(c1)}`);
+  await g.page.evaluate(() => window.__kus.save.del('kus.best'));
+  await g.page.waitForTimeout(800);
+  const c2 = await copyOf(g.page);
+  assert(!('kus.best' in c2) && c2['kus.sugar'] === '1234', `a removed key leaves the copy: ${JSON.stringify(c2)}`);
+  await g.page.evaluate(() => localStorage.clear()); // what the system does when space runs low
+  await g.page.reload();
+  await g.page.waitForTimeout(1500);
+  const o = await g.page.evaluate(() => ({
+    ls: localStorage.getItem('kus.sugar'),
+    live: localStorage.getItem('kus.live'),
+    sugar: window.__kus.sugar,
+  }));
+  assert(o.ls === '1234' && o.live === '1' && o.sugar === 1234, `after the wipe: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: «Сбросить прогресс» in the app empties the copy too, so the progress does not come back', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => window.__kus.save.set('kus.sugar', '500'));
+  await g.page.waitForTimeout(800);
+  assert((await copyOf(g.page))['kus.sugar'] === '500', 'the copy has the sugar');
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(500);
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(1500);
+  const c = await copyOf(g.page),
+    o = await g.page.evaluate(() => ({ ls: localStorage.getItem('kus.sugar'), live: localStorage.getItem('kus.live'), sugar: window.__kus.sugar }));
+  assert(c && !('kus.sugar' in c) && c['kus.live'] === '1', `the copy after the reset: ${JSON.stringify(c)}`);
+  assert(o.ls === null && o.live === '1' && o.sugar === 0, `the storage after the reset: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: the web keeps no copy and no kus.live, even with a Capacitor object around', async () => {
+  const g = await open({ init: PLUGFAKE.replace('isNativePlatform: () => true', 'isNativePlatform: () => false'), play: false, returning: true });
+  await g.page.evaluate(() => window.__kus.save.set('kus.sugar', '77'));
+  await g.page.waitForTimeout(800);
+  const o = await g.page.evaluate(() => ({
+    copy: sessionStorage.getItem('pref.kus.save'),
+    live: localStorage.getItem('kus.live'),
+    back: !!__plug.back,
+    P: window.__kus.PLATFORM,
+  }));
+  assert(o.P === 'web' && o.copy === null && o.live === null && !o.back, `web: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: Android «Назад» pauses and resumes a run, answers «Продолжить» with «Нет», leaves the end card, closes a window, and the menu exits', async () => {
+  const g = await open({ init: PLUGFAKE });
+  const o = await g.page.evaluate(`(() => { ${QUIET} ${DIE}
+    k.pause(false);
+    const out = { has: typeof __plug.back === 'function' };
+    __plug.back(); out.paused = shown('pause');
+    __plug.back(); out.resumed = !shown('pause') && k.state === 'play';
+    dieNow(); out.cont = until('cont');
+    __plug.back(); out.over = until('over'); out.contGone = !shown('cont');
+    __plug.back(); out.menu = k.state === 'menu' && shown('menu') && !shown('over');
+    k.openAlbum(); __plug.back(); out.album = !shown('album') && __plug.exit === 0;
+    __plug.back(); out.exit = __plug.exit;
+    return out; })()`);
+  assert(o.has && o.paused && o.resumed, `in the run: ${JSON.stringify(o)}`);
+  assert(o.cont && o.over && o.contGone && o.menu, `after the death: ${JSON.stringify(o)}`);
+  assert(o.album && o.exit === 1, `in the menu: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: without navigator.share (Android WebView) the Share plugin opens the share sheet; the web gets no stand-in', async () => {
+  const noShare = 'delete Navigator.prototype.share;';
+  const g = await open({ init: noShare + PLUGFAKE, play: false });
+  const o = await g.page.evaluate(async () => {
+    await navigator.share({ title: 'T', text: 'x', url: 'https://u/' });
+    return __plug.shared;
+  });
+  assert(o.length === 1 && o[0].text === 'x' && o[0].url === 'https://u/' && o[0].title === 'T', `shared: ${JSON.stringify(o)}`);
+  await g.close();
+  const w = await open({ init: noShare, play: false });
+  assert((await w.page.evaluate(() => typeof navigator.share)) === 'undefined', 'the web got a navigator.share');
+  await w.close();
 });
 
 for (const [name, fn] of tests) {

@@ -98,6 +98,18 @@ document.getElementById('nojs').style.display = 'none';
       <section class="sec later" id="secSet"><button class="sh" type="button" aria-expanded="false" aria-controls="secSetB"><span class="sk" data-t="sec.set">Настройки</span><span class="sv" id="sumSet"></span></button><div class="sb" id="secSetB"><!-- the language row stays here, never on the pause card: switching reloads the page -->
     <div class="grp lng" data-t="set.lang">Язык</div>
     <div class="seg2 lng" id="langSeg"><button type="button" data-v="ru" lang="ru">Русский</button><button type="button" data-v="en" lang="en">English</button></div>
+    <div id="rstBox"><!-- menu only, after the shared settings (setHome puts them above it) -->
+    <button id="resetBtn" class="btn2" type="button" data-t="set.reset">Сбросить прогресс</button>
+    <p id="rstNote" class="rst hidden" data-t="set.resetNote">Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.</p>
+    </div>
+    <div class="grp" data-t="sec.about">Об игре</div>
+    <ul class="help about">
+      <li><span data-th="about.game"><b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT</span></li>
+      <li><span data-th="about.fonts"><b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1</span></li>
+      <li><span data-th="about.sfx"><b>Звуки</b> сделаны в earshot (MIT)</span></li>
+    </ul>
+    <button id="licBtn" class="btn2" type="button" aria-expanded="false" aria-controls="licText" data-t="about.lic">Тексты лицензий</button>
+    <pre id="licText" class="lic hidden" tabindex="0"></pre>
       </div></section>
       <section class="sec later" id="secHelp"><button class="sh" type="button" aria-expanded="false" aria-controls="secHelpB"><span class="sk" data-t="sec.help">Как играть</span><span class="sv" data-t="help.sub">управление и советы</span></button><div class="sb" id="secHelpB">
     <ul class="help">
@@ -198,6 +210,8 @@ document.getElementById('nojs').style.display = 'none';
     <div class="grp" data-t="set.gfx">Графика</div>
     <div class="seg3" id="gfxSeg"><button type="button" data-v="auto" data-t="set.auto">Авто</button><button type="button" data-v="low" data-t="set.low">Лёгкая</button><button type="button" data-v="high" data-t="set.high">Полная</button></div>
     <div class="seg2" id="fpsSeg" role="group" aria-label="Счётчик кадров" data-ta="set.fps"><button type="button" data-v="0" data-t="set.fps0">Без счётчика кадров</button><button type="button" data-v="1" data-t="set.fps1">Показывать FPS</button></div>
+    <div class="grp fsr" data-t="set.screen">Экран</div>
+    <div class="seg2 fsr" id="fullSeg"><button type="button" data-v="0" data-t="set.win">В окне</button><button type="button" data-v="1" data-t="set.full">Весь экран</button></div>
     </div>
     <button id="resume" class="btn" type="button" data-t="btn.resume">Продолжить</button>
     <button id="pAdmin" class="btn2" type="button" data-t="adm.title">Админ-панель</button>

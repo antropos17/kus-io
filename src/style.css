@@ -303,6 +303,12 @@ body:not(.first) #menu .tag{display:none} /* the one line about the game is for 
 #menu #langSeg{margin-bottom:12px} /* the shared settings below start with a first-child heading (2px): keep the usual 12px after the language row */
 #fpsSeg{margin:8px 0 0}
 body:not(.touch) .tch{display:none} /* thumb-button settings mean nothing with a mouse (menu and pause) */
+body.touch .fsr{display:none} /* full screen is a PC setting (Steam); phones keep the browser's own */
+#resetBtn{margin-top:14px}
+.sb .help.about{margin:0}
+#resetBtn.armed{border-color:var(--berry);color:var(--berry)}
+.rst{margin:8px 2px 0;font:700 13px/1.35 var(--font);color:#7a5a49}
+.lic{max-height:240px;overflow:auto;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#fbf3ea;color:#6f4f3f;font:600 11px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 body:not(.touch) #gfxSeg{margin-bottom:0}
 body:not(.touch) .tch+.grp{margin-top:2px}
 body.first #secLook .sh{display:none} /* first visit: the flavour row stands open, no head to fold it */

@@ -16,7 +16,8 @@ const Sfx = {
   decodeMs: -1,
   init() {
     if (this.ac) {
-      if (this.ac.state === 'suspended') this.ac.resume().catch(() => {});
+      // iOS leaves the context 'interrupted' after a call, Siri or an alarm: a tap brings it back like a suspended one
+      if (this.ac.state === 'suspended' || this.ac.state === 'interrupted') this.ac.resume().catch(() => {});
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -341,3 +342,7 @@ const Sfx = {
     this.hiss(t, 5200, 2600, 0.7, 0.12 + 0.03 * k, 0.03, 'highpass', to);
   },
 };
+// back in the app after an interruption: iOS may let it resume without a tap (a suspended context stays as the ad left it)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Sfx.ac && Sfx.ac.state === 'interrupted') Sfx.ac.resume().catch(() => {});
+});

@@ -141,24 +141,20 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
-function start(data) {
+function start() {
   if (booted) return;
   booted = true;
-  data = data || {};
-  const nm = (typeof data.name === 'string' && data.name) || save.str('kus.name', '');
+  const nm = save.str('kus.name', '');
   nick.value = isDefName(nm) ? '' : nm; // an old save kept the default name: show the empty field instead
-  const col = Number.isInteger(data.color) && data.color >= 0 ? data.color : save.int('kus.color', -1);
+  const col = save.int('kus.color', -1);
   if (col >= 0 && col < PALS.length) chosen = col;
-  const stored = save.int('kus.best');
+  best = Math.max(0, save.int('kus.best'));
   chosenHat = save.str('kus.hat') || 'none';
   chosenEyes = save.str('kus.eyes') || 'none';
   chosenTrail = save.str('kus.trail') || 'none';
   chosenTray = save.str('kus.tray') || 'choco';
   chosenSkin = save.str('kus.skin') || 'plain';
   if (save.str('kus.lbmin') === '1') $('board').classList.add('min');
-  if (typeof data.skin === 'string') chosenSkin = data.skin;
-  if (typeof data.hat === 'string') chosenHat = data.hat;
-  best = Math.max(+data.best || 0, stored);
   best3 = save.int('kus.best3');
   const md = save.str('kus.mode');
   if (md === 't3' || md === 'daily') mode = md;
@@ -223,6 +219,7 @@ function start(data) {
 }
 window.__kus = {
   PLATFORM,
+  save,
   pad,
   PAD,
   padPoll,
@@ -555,7 +552,4 @@ if (/tgWebApp/.test(location.hash) || window.TelegramWebviewProxy) {
   };
   document.head.appendChild(sc);
 }
-const hot = window.claude && window.claude.hot;
-if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => ({ name: nick.value, color: chosen, best, hat: chosenHat, skin: chosenSkin }));
-if (hot && typeof hot.ready === 'function') hot.ready(start);
-else start((hot && hot.data) || {});
+start();

@@ -15,10 +15,19 @@
     "sfx": "node tools/sfx.mjs && node tools/build.mjs",
     "splash": "node tools/splash.mjs",
     "test": "node tools/build.mjs && node tests/run.mjs",
-    "format": "prettier --write src/js tools tests"
+    "format": "prettier --write src/js tools tests",
+    "android": "node tools/build.mjs && node tools/www.mjs && cap sync android"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "playwright-core": "^1.65.1",
     "prettier": "^3.10.1"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/preferences": "8.0.1",
+    "@capacitor/share": "8.0.3"
   }
 }
