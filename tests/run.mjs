@@ -5260,6 +5260,108 @@ window.KUS_NATIVE = {
 };`;
 const SLEEP = 'const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const k = window.__kus;';
 
+// the real bridge (15-native) over faked Capacitor plugins: AdMob plays what __plug.ad says ('reward', 'closed', 'fail'),
+// Purchases answers buy with __plug.buy ('ok', or an error code: '1' cancelled, '20' pending) and knows __plug.past
+const PLUGADS = `window.__plug = { ad: 'reward', buy: 'ok', past: [], calls: [], cb: null, consent: 'REQUIRED' };
+(() => {
+  const ls = {};
+  const fire = (ev, x) => (ls[ev] || []).forEach((f) => f(x));
+  const AdMob = {
+    requestConsentInfo: async () => (__plug.calls.push('consent'), { status: __plug.consent, isConsentFormAvailable: true }),
+    showConsentForm: async () => (__plug.calls.push('form'), { status: 'OBTAINED' }),
+    initialize: async (o) => { __plug.calls.push('init:' + o.maxAdContentRating); },
+    addListener: (ev, f) => { (ls[ev] = ls[ev] || []).push(f); return Promise.resolve({ remove() { ls[ev] = ls[ev].filter((g) => g !== f); } }); },
+    prepareRewardVideoAd: async (o) => { __plug.calls.push('prep:' + o.npa + ':' + o.isTesting + ':' + o.adId); return { adUnitId: o.adId }; },
+    showRewardVideoAd: () => new Promise((ok, no) => setTimeout(() => {
+      if (__plug.ad === 'fail') { fire('onRewardedVideoAdFailedToShow', {}); return no(new Error('x')); }
+      if (__plug.ad === 'reward') { fire('onRewardedVideoAdReward', { type: 'x', amount: 1 }); ok({ type: 'x', amount: 1 }); }
+      setTimeout(() => fire('onRewardedVideoAdDismissed'), 5);
+    }, 5)),
+  };
+  const product = (id) => ({ identifier: id, priceString: '$' + id.length });
+  const Purchases = {
+    configure: async (o) => { __plug.calls.push('configure:' + o.apiKey); },
+    getProducts: async (o) => (__plug.calls.push('products:' + o.type), { products: o.productIdentifiers.map(product) }),
+    purchaseStoreProduct: async (o) => {
+      __plug.calls.push('buy:' + o.product.identifier);
+      if (__plug.buy !== 'ok') throw { code: __plug.buy, message: 'x' };
+      return { productIdentifier: o.product.identifier, transaction: { transactionIdentifier: 'tx-' + o.product.identifier } };
+    },
+    addCustomerInfoUpdateListener: async (f) => { __plug.cb = f; return 'cb1'; },
+    getCustomerInfo: async () => ({ customerInfo: { nonSubscriptionTransactions: __plug.past } }),
+  };
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { AdMob, Purchases } };
+})();`;
+
+test('native: the AdMob bridge asks consent once, plays non-personalised test ads, and a reward, a closed ad and a failure come back right', async () => {
+  const g = await open({ init: PLUGADS, play: false, returning: true, origin: 'https://localhost' });
+  const o = await g.page.evaluate(`(async () => { ${SLEEP}
+    const out = { bridge: !!window.KUS_NATIVE, buy: !!(window.KUS_NATIVE && window.KUS_NATIVE.buy), shop: !document.getElementById('shopBtn').classList.contains('hidden') };
+    out.r1 = await window.KUS_NATIVE.ad();
+    __plug.ad = 'closed'; out.r2 = await window.KUS_NATIVE.ad();
+    __plug.ad = 'fail'; out.r3 = await window.KUS_NATIVE.ad();
+    out.calls = __plug.calls.join(' ');
+    return out; })()`);
+  assert(o.bridge && !o.buy && o.shop, `ads without a RevenueCat key: the bridge has ads only, and the shop shows: ${JSON.stringify(o)}`);
+  assert(o.r1 === 'reward' && o.r2 === 'closed' && o.r3 === 'error', `results: ${JSON.stringify(o)}`);
+  assert(
+    /^consent form init:Teen prep:true:true:ca-app-pub-3940256099942544\/5224354917 /.test(o.calls),
+    `consent first, then a non-personalised test ad: ${o.calls}`,
+  );
+  assert((o.calls.match(/consent/g) || []).length === 1, `consent and init once per run of the app: ${o.calls}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('native: the RevenueCat bridge lists prices, buys, says cancel and pending, and past purchases pay once', async () => {
+  const g = await open({ init: PLUGADS, play: false, returning: true, origin: 'https://localhost' });
+  const o = await g.page.evaluate(`(async () => { ${SLEEP}
+    k.NATIVE_IDS.revenueCat.android = 'goog_test';
+    const b = k.nativeBridge(window.Capacitor), out = {};
+    out.list = JSON.stringify(await b.products(['sugar_s', 'sugar_m']));
+    out.ok = JSON.stringify(await b.buy('sugar_s'));
+    __plug.buy = '1'; out.cancel = (await b.buy('sugar_m')).status;
+    __plug.buy = '20'; out.pending = (await b.buy('sugar_m')).status;
+    __plug.buy = '5'; out.err = (await b.buy('sugar_m')).status;
+    const got = [];
+    __plug.past = [{ productIdentifier: 'sugar_l', transactionIdentifier: 'old-1' }];
+    b.onPurchase((q) => got.push(q.id + ':' + q.tx));
+    await sleep(30);
+    __plug.cb({ nonSubscriptionTransactions: [{ productIdentifier: 'sugar_m', transactionIdentifier: 'late-2' }] });
+    out.got = got.join(' ');
+    // the shop's credit pays each of those once, however often the store lists them
+    k.setSugar(0);
+    const c1 = k.credit('sugar_l', 'old-1'), c2 = k.credit('sugar_l', 'old-1');
+    out.credit = [c1, c2, k.sugar].join();
+    out.calls = __plug.calls.filter((c) => !/consent|form|init|prep/.test(c)).join(' ');
+    return out; })()`);
+  assert(o.list === '[{"id":"sugar_s","price":"$7"},{"id":"sugar_m","price":"$7"}]', `prices: ${o.list}`);
+  assert(o.ok === '{"status":"ok","tx":"tx-sugar_s"}', `a purchase: ${o.ok}`);
+  assert(o.cancel === 'cancel' && o.pending === 'pending' && o.err === 'error', `statuses: ${JSON.stringify(o)}`);
+  assert(o.got === 'sugar_l:old-1 sugar_m:late-2', `past and later purchases reach onPurchase: ${o.got}`);
+  assert(o.credit === 'true,false,40000', `credited once: ${o.credit}`);
+  assert(
+    /^configure:goog_test products:NON_SUBSCRIPTION buy:sugar_s/.test(o.calls) && (o.calls.match(/configure/g) || []).length === 1,
+    `calls: ${o.calls}`,
+  );
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('native: a wrapper that brings its own bridge keeps it; the web and Steam get none', async () => {
+  for (const [tag, init, want] of [
+    ['own bridge', PLUGADS + 'window.KUS_NATIVE = { ad: () => Promise.resolve("reward"), mine: true };', 'mine'],
+    ['web', PLUGADS.replace('isNativePlatform: () => true', 'isNativePlatform: () => false'), 'none'],
+    ['steam', STEAMFAKE, 'none'],
+  ]) {
+    const g = await open({ init, play: false, returning: true });
+    const got = await g.page.evaluate(() => (window.KUS_NATIVE ? (window.KUS_NATIVE.mine ? 'mine' : 'built') : 'none'));
+    assert(got === want, `${tag}: ${got}`);
+    assert(g.errors.length === 0, `${tag}: ${g.errors.join(' | ')}`);
+    await g.close();
+  }
+});
+
 test('shop: only the app with a bridge has the shop button; web, steam and an app without a bridge do not', async () => {
   for (const [tag, fake, want] of [
     ['web', '', false],

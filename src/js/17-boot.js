@@ -376,6 +376,8 @@ window.__kus = {
   contFrame,
   contMass,
   NATIVE,
+  NATIVE_IDS,
+  nativeBridge,
   SHOP,
   AD_SUGAR,
   AD_DAY,

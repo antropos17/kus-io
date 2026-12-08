@@ -24,10 +24,12 @@
     "prettier": "^3.10.1"
   },
   "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
     "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.3",
     "@capacitor/preferences": "8.0.1",
-    "@capacitor/share": "8.0.3"
+    "@capacitor/share": "8.0.3",
+    "@revenuecat/purchases-capacitor": "15.1.0"
   }
 }

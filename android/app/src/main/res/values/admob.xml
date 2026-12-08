@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The AdMob app id of the Android app. This is Google's sample id, which serves only test ads:
+         paste the real one from the AdMob console (Apps → App settings → App ID) before a release build.
+         The rewarded ad unit and the RevenueCat key are in src/js/15-native.js (NATIVE_IDS). -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
+</resources>

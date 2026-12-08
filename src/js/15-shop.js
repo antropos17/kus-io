@@ -92,6 +92,9 @@ adBtn.addEventListener('click', adWatch);
 
 // ---------- sugar packs: the store names the price, one credit per transaction ----------
 let packBusy = false;
+// every transaction id ever credited, up to this many: the store's own list of past purchases (onPurchase at each start)
+// must find them all, or an old purchase would pay again
+const TX_KEEP = 5000;
 const packFmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); // 15 000
 function credit(id, tx) {
   // true when it paid; a transaction already paid (from buy or onPurchase, before or after a restart) pays nothing
@@ -102,7 +105,7 @@ function credit(id, tx) {
   ledgerAdd(p.sugar);
   if (tx) {
     seen.push(tx);
-    save.set('kus.tx', seen.slice(-50));
+    save.set('kus.tx', seen.slice(-TX_KEEP));
   }
   Sfx.power();
   return true;
