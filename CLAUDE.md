@@ -137,7 +137,7 @@ Saves in `localStorage`, read and written only through `save` (`00-save`): `kus.
 - The ES5 script embedded at the start of `<body>` shows errors on screen. Do not touch it and do not move it to modern syntax.
 - Every text a player sees goes through `t('key')` with both languages in `STR` (`01-lang`); candy names go through `nameOf`. Never call `t()` in a scope that has its own local `t` (about 100 places use `t` for a time, a button or a twist): the call throws «t is not a function». Rename the local instead. `npm run lint` catches every such call.
 
-- The wardrobe's target pace is 30 hours of play for the whole collection with the first purchase inside 15 minutes. The prices are NOT measured against it yet: `PRICE_K` (`02-wardrobe`) is 1 and `MIS_SUGAR` (`02-tuning`) is 300, the first guesses. Change only those two, and only after a `node tools/sugar-curve.mjs` measurement; the relative prices in `WARDROBE` and the ids stay. See `docs/sugar.md`.
+- The wardrobe's target pace is 30 hours of play for the whole collection with the first purchase inside 15 minutes. `PRICE_K` (`02-wardrobe`) is 2.8 and `MIS_SUGAR` (`02-tuning`) is 300, measured on 8.12 (normal autopilot 30 h, weak 31 h, first purchase 12-16 min). Change only those two, and only after a `node tools/sugar-curve.mjs` measurement; the relative prices in `WARDROBE` and the ids stay. See `docs/sugar.md`.
 
 ## The album
 

@@ -1991,9 +1991,9 @@ const SKINS = [
   ['foil', t('skin.foil')],
   ['aurora', t('skin.aurora')],
 ];
-const AD_SUGAR = 300, // sugar for one rewarded ad in the app's shop, a first guess like MIS_SUGAR
+const AD_SUGAR = 800, // sugar for one rewarded ad in the app's shop: about 1.5 min of play at the measured ~520 a minute (docs/sugar.md)
   AD_DAY = 3; // rewarded ads a day, by the local date
-const MIS_SUGAR = 300; // a mission's payout in the first circle; each later circle adds 60% of it
+const MIS_SUGAR = 300; // a mission's payout in the first circle; each later circle adds 60% of it (measured with PRICE_K, docs/sugar.md)
 const MIS_CAP = { time: 150, combo: 8, mass: 1600 }; // targets that must stay reachable in one run
 const MIS_IDLE = 5; // runs in a row without headway after which a mission makes way
 const misReward = (m) => Math.round(MIS_SUGAR * (1 + 0.6 * (m.c | 0)));
@@ -2769,13 +2769,14 @@ const BOT_NAMES = [
 
 // The wardrobe: what can be bought with sugar, what it costs, what the player owns.
 // Top-level code here must not touch `sugar`, `M` or `chosenSkin` (later files): only functions do.
-// sugar packs of the app; the price is the store's, never written here; the sizes are a first guess
+// sugar packs of the app; the price is the store's, never written here; the sizes are the first guesses (5 000, 15 000, 40 000)
+// scaled by PRICE_K, so each still buys the same share of the wardrobe (docs/sugar.md)
 const PACKS = [
-  { id: 'sugar_s', sugar: 5000 },
-  { id: 'sugar_m', sugar: 15000 },
-  { id: 'sugar_l', sugar: 40000 },
+  { id: 'sugar_s', sugar: 14000 },
+  { id: 'sugar_m', sugar: 42000 },
+  { id: 'sugar_l', sugar: 112000 },
 ];
-const PRICE_K = 1; // one multiplier over every price, tuned against the measured income
+const PRICE_K = 2.8; // one multiplier over every price: 30 h of play for the whole wardrobe, measured by tools/sugar-curve.mjs (docs/sugar.md)
 // per slot: [id, base price] in the order shown; price 0 is free
 const WARDROBE = {
   hat: [['none', 0], ['bow', 2000], ['cap', 3000], ['chef', 5000], ['pompom', 6000], ['wreath', 8000], ['horns', 10000], ['tophat', 12000], ['witch', 15000], ['pirate', 17000], ['crown', 20000], ['halo', 30000]], // prettier-ignore
