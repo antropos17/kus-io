@@ -332,6 +332,8 @@ body.first #secLook .sb{display:block;padding-top:12px;animation:none}
 .stats span{display:block;font:700 13px/1.2 var(--font);color:#7a5a49}
 .best{margin:12px 0 0;font:800 14px var(--font);color:#7a5a49;text-align:left}
 .card{touch-action:pan-y}
+/* Dopaminica, the studio: its O sits in the menu card's bitten corner, the same spot in every game */
+#menu .dpm{position:absolute;right:-12px;top:-12px;z-index:2;width:62px;height:auto;transform:rotate(-14deg);pointer-events:none}
 .help .tc{display:none}
 body.touch .help .kb{display:none}
 body.touch .help .tc{display:list-item}
