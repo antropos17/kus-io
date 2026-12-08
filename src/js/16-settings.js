@@ -116,9 +116,12 @@ document.addEventListener('visibilitychange', () => {
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
 // this page's own address on the web unless it is opened from disk or inside a preview
 function shareBase() {
-  return PLATFORM === 'web' && /^https?:$/.test(location.protocol) && !/claude|anthropic/i.test(location.hostname)
-    ? location.origin + location.pathname
-    : PUBLIC_URL;
+  const base =
+    PLATFORM === 'web' && /^https?:$/.test(location.protocol) && !/claude|anthropic/i.test(location.hostname)
+      ? location.origin + location.pathname
+      : PUBLIC_URL;
+  // in English the link opens en/: chats show its English preview (BITE.io), and it brings the friend here with ?lang=en
+  return LANG === 'en' ? base.replace(/index\.html$/, '').replace(/\/?$/, '/') + 'en/' : base;
 }
 $('chalBtn').addEventListener('click', () => {
   if (run.won) return shareWin();

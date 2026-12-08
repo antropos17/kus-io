@@ -4,15 +4,16 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "КУСЬ.io (Kus.io): an agar.io-like browser game where soft candies bite pieces off each other",
+  "description": "КУСЬ.io (BITE.io in English): an agar.io-like browser game where soft candies bite pieces off each other",
   "scripts": {
     "build": "node tools/build.mjs",
     "check": "node tools/build.mjs --check",
-    "og": "node tools/build.mjs && node tools/og.mjs",
+    "og": "node tools/build.mjs && node tools/og.mjs && node tools/og.mjs en",
     "shots": "node tools/build.mjs && node tools/shots.mjs",
     "icons": "node tools/build.mjs && node tools/icons.mjs",
     "fonts": "node tools/fonts.mjs && node tools/build.mjs",
     "sfx": "node tools/sfx.mjs && node tools/build.mjs",
+    "splash": "node tools/splash.mjs",
     "test": "node tools/build.mjs && node tests/run.mjs",
     "format": "prettier --write src/js tools tests"
   },

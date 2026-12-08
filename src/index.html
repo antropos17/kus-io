@@ -29,6 +29,7 @@
 <style>
 /*__CSS__*/
 </style>
+<noscript><style>#boot{display:none}</style></noscript>
 </head>
 <body>
 <p id="nojs">Игра не запустилась: это предпросмотр файла, скрипты в нём выключены. На iPhone файл из чата открывается только так. Нужна ссылка на игру, её можно открыть в Safari.</p>
@@ -48,6 +49,7 @@ document.getElementById('nojs').style.display = 'none';
   window.addEventListener('unhandledrejection', function (e) { show(String(e.reason && e.reason.message || e.reason || '')); });
 })();
 </script>
+<div id="boot" aria-hidden="true"><div class="track"><b class="gum"></b><i class="walk"><i class="omark"></i></i></div></div>
 <canvas id="c" aria-label="Игровое поле" data-ta="a.field"></canvas>
 <div id="vig"></div>
 <div id="announce" aria-hidden="true"><b></b></div>
@@ -116,7 +118,7 @@ document.getElementById('nojs').style.display = 'none';
       </div></section>
     </div>
     <div class="go"><button id="play" class="btn" type="button" data-t="menu.play">Играть</button></div>
-  </div></div>
+  </div><i class="dpm omark" aria-hidden="true"></i></div>
 </div>
 
 <div id="adm" class="ov center hidden" role="dialog" aria-label="Админ-панель" data-ta="adm.title">
@@ -202,6 +204,7 @@ document.getElementById('nojs').style.display = 'none';
   </div></div>
 </div>
 
+<div id="intro" class="hidden" aria-hidden="true"><video class="fill" muted playsinline preload="auto"></video><video playsinline preload="auto"></video><p class="tap"><b class="t" data-t="intro.tap"></b><b class="c" data-t="intro.click"></b></p></div>
 <script>
 {
 'use strict';

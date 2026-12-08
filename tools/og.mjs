@@ -1,5 +1,6 @@
-// Link preview picture og.png (1200x630) made from a real frame of the game.
-//   npm run og      (builds index.html first)
+// Link preview pictures (1200x630) made from a real frame of the game: og.png for the Russian page, og-en.png for en/.
+//   npm run og      (builds index.html first, then makes both)
+//   node tools/og.mjs [en]
 // Candies are placed through window.__kus, the player bites a big one, and the frame is taken while the piece is still
 // stretched on its strand. The logo is laid over the canvas by the page itself, so it uses the game's own font.
 // The PNG is written with a 256-colour palette to stay well under 300 KB.
@@ -10,6 +11,8 @@ import { writeFileSync } from 'node:fs';
 import { rgbaOf, indexedPng } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const EN = process.argv[2] === 'en'; // og-en.png: the English page's preview, BITE.io
+const LOCALE = EN ? 'en-US' : 'ru-RU';
 const W = 1200,
   H = 630;
 const launch = {};
@@ -18,7 +21,7 @@ else launch.channel = 'chrome';
 const t0 = Date.now();
 const log = (m) => process.env.OG_DEBUG && console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s ${m}`);
 const browser = await chromium.launch(launch);
-const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, locale: 'ru-RU' }); // the link preview stays Russian whatever the machine's language
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1, locale: LOCALE }); // each preview keeps its language whatever the machine's
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.addInitScript(() => {
@@ -33,7 +36,7 @@ await page.waitForTimeout(600);
 await page.click('#play');
 await page.waitForTimeout(250);
 
-const ok = await page.evaluate(() => {
+const ok = await page.evaluate((en) => {
   const k = window.__kus,
     P = k.player;
   k.pause(true);
@@ -65,7 +68,7 @@ const ok = await page.evaluate(() => {
     k.place(b, cx + dx, cy + dy, face);
     return b;
   };
-  dress(P, 'Кусака', 'Клубника');
+  dress(P, en ? 'Biter' : 'Кусака', 'Клубника');
   P.mass = 170;
   P.spawnT = 0;
   const V = bot(420, 0, 0, Math.PI, 'Зефирка', 'Черника');
@@ -108,7 +111,7 @@ const ok = await page.evaluate(() => {
   k.update(1 / 60);
   k.render();
   return { bites: P.stats.bites, strands: k.strands.length, chunks: k.chunks.length };
-});
+}, EN);
 if (!ok.bites || !ok.strands) throw new Error(`no bite in frame: ${JSON.stringify(ok)}`);
 
 await page.addStyleTag({
@@ -118,12 +121,12 @@ await page.addStyleTag({
   #og .logo{position:absolute;left:44px;top:26px;margin:0;font-size:112px;text-shadow:0 7px 0 var(--berry2),0 12px 28px rgba(0,0,0,.55)}
   #og .logo span{text-shadow:0 5px 0 #b9770c,0 10px 24px rgba(0,0,0,.5)}`,
 });
-await page.evaluate(() => {
+await page.evaluate((en) => {
   const d = document.createElement('div');
   d.id = 'og';
-  d.innerHTML = '<h1 class="logo">КУСЬ<span>.io</span></h1>';
+  d.innerHTML = en ? '<h1 class="logo">BITE<span>.io</span></h1>' : '<h1 class="logo">КУСЬ<span>.io</span></h1>';
   document.body.appendChild(d);
-});
+}, EN);
 await page.waitForTimeout(100);
 log('scene ready');
 const shot = await page.screenshot({ type: 'png' });
@@ -136,6 +139,7 @@ log('pixels read');
 if (errors.length) throw new Error(errors.join(' | '));
 
 const png = indexedPng(rgba, W, H);
-writeFileSync(join(root, 'og.png'), png);
-console.log(`og.png ${W}x${H}, ${Math.round(png.length / 1024)} KB, frame: ${JSON.stringify(ok)}`);
+const file = EN ? 'og-en.png' : 'og.png';
+writeFileSync(join(root, file), png);
+console.log(`${file} ${W}x${H}, ${Math.round(png.length / 1024)} KB, frame: ${JSON.stringify(ok)}`);
 process.exit(0); // the Chrome pipe can keep node waiting after close
