@@ -86,10 +86,16 @@ test('boot: menu and a new game start without errors (desktop and phone)', async
   }
 });
 
-test('intro: the Dopaminica splash plays once a session; a tap, a key or its end leaves the menu; reduced motion and tests skip it', async () => {
+test('intro: the loading screen goes at once; the Dopaminica splash plays once a session; a tap, a key or its end leaves the menu; reduced motion and tests skip it', async () => {
   // an automated browser skips it unless the address has ?intro=1, so the other tests never meet it
   const g = await open({ play: false });
   assert(await g.page.evaluate(() => document.getElementById('intro') === null), 'the splash showed in an automated browser');
+  // the CSS loading screen goes as soon as the script runs; the menu corner keeps the studio O
+  const marks = await g.page.evaluate(() => {
+    const o = document.querySelector('#menu .dpm.omark');
+    return { boot: !!document.getElementById('boot'), o: !!o && getComputedStyle(o).backgroundImage.startsWith('url("data:image/webp') };
+  });
+  assert(!marks.boot && marks.o, `loading screen left or corner O missing: ${JSON.stringify(marks)}`);
   await g.close();
   const state = (page) =>
     page.evaluate(() => {

@@ -1,10 +1,12 @@
-// ---------- the studio splash ----------
+// ---------- the loading screen and the studio splash ----------
 // Dopaminica's splash plays once a session before the menu: the O bites the gum stick and the letters ooze into the logo
 // (INTRO_MP4 from tools/splash.mjs, 4.9 s). It is silent: the source's sounds were licensed for the video only, never
 // for the game. A tap, a click, a key or a pad button skips it (14-gamepad asks intro.up()); reduced motion skips it; a
 // refused autoplay or a stalled video ends it by itself, so the game is never held up. Automated browsers (the tests,
 // the og, icon and screenshot tools) skip it unless the address has ?intro=1.
 const intro = (() => {
+  const boot = document.getElementById('boot'); // the CSS loading screen: the page has arrived, the splash or the menu takes over
+  if (boot) boot.parentNode.removeChild(boot);
   const el = document.getElementById('intro'),
     off = { up: () => false, end() {} };
   if (!el) return off;
