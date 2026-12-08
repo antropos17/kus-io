@@ -443,16 +443,67 @@ function drawTexts(ox, oy, z) {
     const e = t.t / t.T,
       sx = t.x * z + ox,
       sy = t.y * z + oy - 46 * e,
-      pop = 1 + 0.35 * Math.max(0, 1 - t.t * 7);
+      pop = 1 + 0.35 * Math.max(0, 1 - t.t * 7),
+      L = textSprite(t.s, t.color, t.size),
+      w = L.w * pop,
+      h = L.h * pop;
     ctx.globalAlpha = e < 0.7 ? 1 : 1 - (e - 0.7) / 0.3;
-    ctx.font = `900 ${Math.round(t.size * pop)}px ${FONT}`;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = 'rgba(30,14,8,.85)';
-    ctx.strokeText(t.s, sx, sy);
-    ctx.fillStyle = t.color;
-    ctx.fillText(t.s, sx, sy);
+    ctx.drawImage(L.c, sx - w / 2, sy - h / 2, w, h);
   }
   ctx.globalAlpha = 1;
+}
+// a floating number or word drawn once at twice its size (sharp on a phone's screen and through the pop), then only copied
+const textSprites = new Map();
+function textSprite(s, color, size) {
+  const key = size + color + s;
+  let L = textSprites.get(key);
+  if (!L) {
+    if (textSprites.size > 120) textSprites.clear();
+    const k = 2,
+      fs = Math.round(size * k),
+      c = document.createElement('canvas'),
+      g = c.getContext('2d'),
+      font = `900 ${fs}px ${FONT}`;
+    g.font = font;
+    const w = Math.ceil(g.measureText(s).width + 8 * k),
+      h = Math.ceil(fs * 1.35 + 8 * k);
+    c.width = w;
+    c.height = h;
+    g.font = font;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.lineWidth = 5 * k;
+    g.strokeStyle = 'rgba(30,14,8,.85)';
+    g.strokeText(s, w / 2, h / 2);
+    g.fillStyle = color;
+    g.fillText(s, w / 2, h / 2);
+    L = { c, w: w / k, h: h / k };
+    textSprites.set(key, L);
+  }
+  return L;
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => textSprites.clear());
+// the red edges of a bite on the player: one gradient drawn at a quarter size when the screen changes, then scaled up each
+// frame of the flash, instead of a new full-screen gradient every frame
+let vigCv = null,
+  vigKey = '';
+function flashVignette() {
+  const w = Math.max(8, Math.round(W / 4)),
+    h = Math.max(8, Math.round(H / 4));
+  if (vigKey !== w + 'x' + h) {
+    vigKey = w + 'x' + h;
+    vigCv = vigCv || document.createElement('canvas');
+    vigCv.width = w;
+    vigCv.height = h;
+    const c = vigCv.getContext('2d'),
+      g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.sqrt(w * w + h * h) * 0.6);
+    g.addColorStop(0, 'rgba(255,60,100,0)');
+    g.addColorStop(1, 'rgba(255,60,100,1)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
+  return vigCv;
 }
 function drawMinimap(x0, y0, x1, y1) {
   if ((state === 'menu' && W < 760) || debugCam) return; // a staged shot (og.png) has no HUD
@@ -729,11 +780,9 @@ function render() {
     }
   }
   if (flashT > 0) {
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.hypot(W, H) * 0.6);
-    g.addColorStop(0, 'rgba(255,60,100,0)');
-    g.addColorStop(1, `rgba(255,60,100,${Math.min(0.7, flashT * 1.6).toFixed(3)})`);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = Math.min(0.7, flashT * 1.6);
+    ctx.drawImage(flashVignette(), 0, 0, W, H);
+    ctx.globalAlpha = 1;
   }
   drawMinimap(x0, y0, x1, y1);
   drawStick();

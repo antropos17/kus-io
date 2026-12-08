@@ -15,7 +15,7 @@ class Strand {
         y = lerp(ay, chunk.y, t);
       this.p.push({ x, y, ox: x, oy: y });
     }
-    const L0 = Math.max(Math.hypot(chunk.x - ax, chunk.y - ay), chunk.r * 0.45);
+    const L0 = Math.max(hyp(chunk.x - ax, chunk.y - ay), chunk.r * 0.45);
     this.seg = L0 / (this.N - 1);
     this.w0 = chunk.r * 0.9;
     this.w = this.w0;
@@ -61,7 +61,7 @@ class Strand {
           b = P[i + 1],
           dx = b.x - a.x,
           dy = b.y - a.y,
-          d = Math.hypot(dx, dy) || 1e-6,
+          d = hyp(dx, dy) || 1e-6,
           diff = (d - this.seg) / d;
         const fa = i === 0,
           fb = i + 1 === last && pinC;
@@ -88,7 +88,7 @@ class Strand {
     }
     if (!this.broken) {
       let total = 0;
-      for (let i = 0; i < last; i++) total += Math.hypot(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
+      for (let i = 0; i < last; i++) total += hyp(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
       const per = total / last;
       this.seg += (per - this.seg) * (per > this.seg ? 0.6 : 0.12); // taffy yields instead of snapping at once
       this.w = Math.sqrt(this.vol / Math.max(total, 1)); // same volume, longer string = thinner
@@ -99,7 +99,7 @@ class Strand {
           s = this.src,
           dx = this.chunk.x - ax,
           dy = this.chunk.y - ay,
-          d = Math.hypot(dx, dy) || 1,
+          d = hyp(dx, dy) || 1,
           mt = o.mass + s.mass,
           f = (420 * dt * (s.isPlayer ? 0.5 : 1)) / d;
         s.vx += dx * f * (o.mass / mt);
@@ -269,7 +269,7 @@ function biteScan(b) {
       lim = o.Rs + mR + 60 + b.Rs * 0.6;
     if (dx > lim || dx < -lim || dy > lim || dy < -lim) continue;
     const a = Math.atan2(dy, dx),
-      gp = Math.hypot(dx, dy) - o.radiusAt(a);
+      gp = hyp(dx, dy) - o.radiusAt(a);
     if (gp < gap) {
       gap = gp;
       tgt = o;
@@ -627,7 +627,7 @@ function tongueOrigin(b) {
 function fireTongue(b) {
   // chameleon tongue: shoots out, sticks, reels the catch in
   if (b.dodgeCd > 0 || b.tongue || (b.spawnT > 0 && !b.isPlayer)) return;
-  const ang = b.isPlayer && Math.hypot(b.tx - b.x, b.ty - b.y) > 2 ? Math.atan2(b.ty - b.y, b.tx - b.x) : b.face;
+  const ang = b.isPlayer && hyp(b.tx - b.x, b.ty - b.y) > 2 ? Math.atan2(b.ty - b.y, b.tx - b.x) : b.face;
   b.face = angDiff(b.face + clamp(angDiff(ang, b.face), -0.5, 0.5), 0);
   b.tongue = {
     state: 'out',
@@ -667,7 +667,7 @@ function updateTongue(b, dt) {
       const dx = T.tx - o.x,
         dy = T.ty - o.y,
         a = Math.atan2(dy, dx);
-      if (Math.hypot(dx, dy) < o.radiusAt(a) + 4) {
+      if (hyp(dx, dy) < o.radiusAt(a) + 4) {
         if (b.isPlayer) mission('tongue', 1);
         T.state = 'stuck';
         T.target = o;
@@ -692,7 +692,7 @@ function updateTongue(b, dt) {
       T.ty = o.y + Math.sin(T.ta) * r;
       let ux = ox - T.tx,
         uy = oy - T.ty;
-      const L = Math.hypot(ux, uy) || 1;
+      const L = hyp(ux, uy) || 1;
       ux /= L;
       uy /= L;
       T.len = L;
@@ -704,7 +704,7 @@ function updateTongue(b, dt) {
       b.vx -= ux * pa * dt;
       b.vy -= uy * pa * dt;
       o.pulls.push({ a: T.ta, w: 0.45, x: T.tx + ux * o.Rs * 0.35, y: T.ty + uy * o.Rs * 0.35, k: 0.6 }); // the suction cup stretches the skin
-      const gap = Math.hypot(o.x - b.x, o.y - b.y) - o.Rs - b.Rs;
+      const gap = hyp(o.x - b.x, o.y - b.y) - o.Rs - b.Rs;
       if (gap < 4 || T.st > 0.75 || L > T.max * 1.5) T.state = 'back';
     }
   } else {

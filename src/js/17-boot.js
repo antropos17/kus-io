@@ -81,11 +81,15 @@ const tick = new Float32Array(15).fill(1 / 60),
   tickS = new Float32Array(15);
 let tickI = 0,
   fp = 1 / 60,
-  liteLod = -1;
+  liteLod = -1,
+  drawnAt = -1e9; // when the canvas was last drawn
 function frame(now) {
+  // «Не больше 60 кадров»: on a faster display (120 Hz, 144 Hz) the ticks that come too soon are skipped whole. Movement goes
+  // by dt, so the game plays the same; the phone does half the work
+  if (SET.cap && now - last < 1000 / 60 - 4) return requestAnimationFrame(frame);
   const raw = (now - last) / 1000;
   last = now;
-  adapt(raw);
+  if (!paused) adapt(raw); // a pause says nothing about the cost of a frame of play
   if (lod !== liteLod) {
     // less detail also stops the HUD's endless animations: while the canvas draws every frame the page restyles each running one
     liteLod = lod;
@@ -116,6 +120,9 @@ function frame(now) {
     }
     update(dt * sc);
   } // swallowing someone whole: time dips and flows back, never stops
+  // in a pause the world stands still: 15 redraws a second keep a resize right, the other ticks draw nothing (the pad is still read every tick)
+  if (paused && now - drawnAt < 1000 / 15 - 4) return requestAnimationFrame(frame);
+  drawnAt = now;
   render();
   const wk = performance.now() - w0;
   workAcc += wk;
@@ -162,6 +169,7 @@ function start() {
   if (st.lefty === true || (st.lefty === false && st.hv === 2)) SET.lefty = st.lefty; // an older save's false was the old default, not a choice
   if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
   SET.fps = st.fps === true;
+  SET.cap = st.cap === true;
   if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
   const dv = save.str('kus.diff');
   if (DIFFS[dv]) diff = dv;
@@ -319,6 +327,9 @@ window.__kus = {
   CHEAT,
   update,
   render,
+  flash(v) {
+    flashT = v;
+  },
   pause(v) {
     paused = !!v;
   },

@@ -1,4 +1,14 @@
 // ---------- input ----------
+// WASD and the arrows steer like a stick pushed all the way; a mouse move hands control back to the mouse
+const kb = { on: false, u: 0, d: 0, l: 0, r: 0 };
+const KB_DIR = { KeyW: 'u', ArrowUp: 'u', KeyS: 'd', ArrowDown: 'd', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
+function kbClear() {
+  kb.u = kb.d = kb.l = kb.r = 0;
+}
+addEventListener('keyup', (e) => {
+  if (KB_DIR[e.code]) kb[KB_DIR[e.code]] = 0;
+});
+addEventListener('blur', kbClear); // a key let go in another window never sends its keyup here
 function stickMove(e) {
   let dx = e.clientX - stick.bx,
     dy = e.clientY - stick.by,
@@ -29,6 +39,8 @@ function stickEnd(e) {
 cvs.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse') {
     setTouch(false);
+    if (kb.on && Math.abs(e.movementX) + Math.abs(e.movementY) < 3) return; // a nudged desk is not a hand on the mouse
+    kb.on = false;
     if (padMode) return setPad(false); // the move that hands control back does not pull the candy yet
     input.sx = e.clientX;
     input.sy = e.clientY;
@@ -136,6 +148,13 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  if (KB_DIR[e.code] && state === 'play') {
+    e.preventDefault(); // the arrows would scroll a page that can
+    kb[KB_DIR[e.code]] = 1;
+    kb.on = true;
+    setTouch(false);
+    return;
+  }
   if (e.code === 'Space') {
     if (state === 'play') {
       e.preventDefault();
@@ -144,7 +163,8 @@ addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter' && state !== 'play' && !(e.target && e.target.tagName === 'BUTTON')) {
     e.preventDefault();
     startGame();
-  } else if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && state === 'play') input.dodge = true;
+  } else if ((e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && state === 'play')
+    input.dodge = true; // E as well: five quick Shifts open Sticky Keys on Windows
   else if (e.code === 'KeyM') toggleMute();
 });
 function toggleMute() {

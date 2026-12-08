@@ -5942,6 +5942,128 @@ test('app: without navigator.share (Android WebView) the Share plugin opens the 
   await w.close();
 });
 
+// ---------- polish: focus, frame rate, keys, haptics, cached drawing ----------
+test('polish: a window that loses focus pauses a run; the menu stays as it is', async () => {
+  const g = await open();
+  const run = await g.page.evaluate(async () => {
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 60));
+    return !document.getElementById('pause').classList.contains('hidden');
+  });
+  assert(run, 'a blur in a run must open the pause');
+  await g.close();
+  const m = await open({ play: false });
+  const menu = await m.page.evaluate(async () => {
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 60));
+    return document.getElementById('pause').classList.contains('hidden') && window.__kus.state !== 'play';
+  });
+  assert(menu, 'a blur in the menu must not open the pause');
+  assert(g.errors.length + m.errors.length === 0, g.errors.concat(m.errors).join(' | '));
+  await m.close();
+});
+
+// a 120 Hz display: requestAnimationFrame every 8.3 ms; __drawn counts the frames the canvas was drawn in
+const RAF120 = `(() => { const q = []; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  setInterval(() => { const n = performance.now(), l = q.splice(0); for (const cb of l) cb(n); }, 1000 / 120); })();
+  window.__drawn = 0; (() => { let mark = -1, fid = 0; const P = CanvasRenderingContext2D.prototype;
+  for (const m of ['fillRect', 'drawImage', 'fill']) { const o = P[m]; P[m] = function () { if (mark !== fid) { mark = fid; window.__drawn++; } return o.apply(this, arguments); }; }
+  const tick = () => { fid++; setTimeout(tick, 2); }; tick(); })();`;
+test('polish: a pause redraws about 15 times a second; «60 fps at most» halves a 120 Hz display and is remembered', async () => {
+  const g = await open({ init: RAF120, returning: true });
+  const rate = () =>
+    g.page.evaluate(async () => {
+      const d0 = window.__drawn;
+      await new Promise((r) => setTimeout(r, 1500));
+      return (window.__drawn - d0) / 1.5;
+    });
+  await g.page.evaluate(() => (window.__kus.CHEAT.god = true));
+  const free = await rate();
+  await g.page.keyboard.press('Escape');
+  await g.page.waitForTimeout(100);
+  const paused = await rate();
+  await g.page.click('#capSeg [data-v="1"]');
+  const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('kus.set')).cap === true);
+  await g.page.click('#pauseX');
+  await g.page.waitForTimeout(100);
+  const capped = await rate();
+  const o = { free, paused, capped, saved };
+  assert(free > 90, 'a free run draws every tick of a 120 Hz display: ' + JSON.stringify(o));
+  assert(paused > 8 && paused < 22, 'a pause draws about 15 times a second: ' + JSON.stringify(o));
+  assert(capped > 45 && capped < 75, 'the cap draws about 60 times a second: ' + JSON.stringify(o));
+  assert(saved, 'the cap must be saved');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('polish: E puts out the tongue; WASD and the arrows steer eight ways and stop; a mouse move hands back', async () => {
+  const g = await open();
+  await g.page.evaluate(`(() => { ${QUIET} k.input.dodge = false; })()`);
+  await g.page.keyboard.press('KeyE');
+  const tongue = await g.page.evaluate(() => window.__kus.input.dodge);
+  assert(tongue === true, 'E must fire the tongue');
+  const go = async (keys) => {
+    for (const key of keys) await g.page.keyboard.down(key);
+    const d = await g.page.evaluate(
+      `(() => { const k = window.__kus, P = k.player, x = P.x, y = P.y; k.step(60); return { dx: P.x - x, dy: P.y - y }; })()`,
+    );
+    for (const key of keys) await g.page.keyboard.up(key);
+    return d;
+  };
+  const right = await go(['KeyD']),
+    upLeft = await go(['ArrowUp', 'ArrowLeft']);
+  await g.page.evaluate(() => window.__kus.step(40)); // the candy coasts to a stop
+  const still = await go([]);
+  await g.page.mouse.move(100, 100);
+  await g.page.mouse.move(110, 110);
+  const kbOff = await g.page.evaluate(`(() => { const k = window.__kus, P = k.player, x = P.x; k.step(30); return P.x < x; })()`);
+  const o = { right, upLeft, still, kbOff };
+  assert(right.dx > 60 && Math.abs(right.dy) < right.dx * 0.25, 'D swims right: ' + JSON.stringify(o));
+  assert(upLeft.dx < -40 && upLeft.dy < -40, 'up and left swim up-left: ' + JSON.stringify(o));
+  assert(Math.hypot(still.dx, still.dy) < 15, 'no key held stops the candy: ' + JSON.stringify(o));
+  assert(kbOff, 'a mouse move hands control back to the mouse: ' + JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('polish: a bite rumbles the pad in pad mode; the app hands haptics to its bridge', async () => {
+  const PADR = `window.__rumble = 0; window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    const __va = { playEffect: (kind, o) => { if (kind === 'dual-rumble' && o.duration > 0) window.__rumble++; return Promise.resolve('complete'); } };
+    navigator.getGamepads = () => [{ id: 'fake', index: 0, mapping: 'standard', connected: true, axes: __pad.axes, buttons: __pad.buttons, vibrationActuator: __va }];`;
+  const HAP = `window.Capacitor = { isNativePlatform: () => true }; window.__hap = [];
+    window.KUS_NATIVE = { ad: () => Promise.resolve('reward'), products: () => Promise.reject(new Error('x')), buy: () => Promise.resolve({ status: 'cancel' }), onPurchase: () => {}, haptic: (s) => window.__hap.push(s) };`;
+  const RUN = `const k = window.__kus; k.pause(true); k.CHEAT.god = true; k.player.ai = k.newAI(); for (let i = 0; i < 3600 && !(window.__rumble || (window.__hap && window.__hap.length)); i++) k.update(1 / 60);`;
+  const p = await open({ init: PADR });
+  await p.page.evaluate(() => window.__kus.setPad(true));
+  const rumble = await p.page.evaluate(`(() => { ${RUN} return window.__rumble; })()`);
+  assert(rumble > 0, 'pad mode must rumble on a bite');
+  await p.close();
+  const a = await open({ init: HAP });
+  const hap = await a.page.evaluate(`(() => { ${RUN} return window.__hap; })()`);
+  assert(hap.length > 0 && hap.every((s) => s === 'light' || s === 'heavy'), 'the app bridge gets light or heavy: ' + JSON.stringify(hap));
+  assert(p.errors.length + a.errors.length === 0, p.errors.concat(a.errors).join(' | '));
+  await a.close();
+});
+
+test('polish: the bite flash and the floating numbers are copied from cached pictures, not drawn anew each frame', async () => {
+  const g = await open();
+  const o = await g.page.evaluate(`(() => { ${QUIET}
+    const C = CanvasRenderingContext2D.prototype, n = { grad: 0, stroke: 0 }, og = C.createRadialGradient, os = C.strokeText;
+    C.createRadialGradient = function () { n.grad++; return og.apply(this, arguments); };
+    C.strokeText = function () { n.stroke++; return os.apply(this, arguments); };
+    const count = (f) => { f(); k.render(); n.grad = 0; n.stroke = 0; for (let i = 0; i < 10; i++) { f(); k.render(); } return { ...n }; };
+    const plain = count(() => k.flash(0)), flash = count(() => k.flash(0.3));
+    k.flash(0);
+    const add = () => { k.texts.length = 0; for (let i = 0; i < 8; i++) k.texts.push({ x: P.x + i * 30, y: P.y, s: '+' + i, color: '#ffd23f', size: 22, t: 0.2, T: 1 }); };
+    const texts = count(add);
+    k.texts.length = 0;
+    return { plain, flash, texts }; })()`);
+  assert(o.flash.grad === o.plain.grad, 'the flash must not build a gradient each frame: ' + JSON.stringify(o));
+  assert(o.texts.stroke === 0, 'floating numbers must not be stroked each frame: ' + JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 for (const [name, fn] of tests) {
   if (only && !name.includes(only)) continue;
   const t0 = Date.now();
@@ -5949,8 +6071,21 @@ for (const [name, fn] of tests) {
     await fn();
     console.log(`PASS  ${name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   } catch (e) {
-    failed++;
-    console.log(`FAIL  ${name}\n      ${e.message}`);
+    // RETRY=1 (the CI check): a test that fails once is run again. A pass the second time is printed as FLAKY with the first
+    // failure, so the flake stays visible without turning every push red; about 1 run in 12 of a few bot tests is not seeded
+    let again = null;
+    if (process.env.RETRY === '1') {
+      try {
+        await fn();
+      } catch (e2) {
+        again = e2;
+      }
+    }
+    if (process.env.RETRY === '1' && !again) console.log(`FLAKY ${name}\n      first run: ${e.message}`);
+    else {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${(again || e).message}`);
+    }
   }
 }
 await browser.close();

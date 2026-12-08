@@ -301,7 +301,7 @@ body:not(.first) #menu .tag{display:none} /* the one line about the game is for 
 #menu .grp,#pause .grp{font:800 13px/1.2 var(--font);color:#7a5a49;margin:12px 0 6px}
 #menu .grp:first-child,#pause .grp:first-child{margin-top:2px}
 #menu #langSeg{margin-bottom:12px} /* the shared settings below start with a first-child heading (2px): keep the usual 12px after the language row */
-#fpsSeg{margin:8px 0 0}
+#fpsSeg,#capSeg{margin:8px 0 0}
 body:not(.touch) .tch{display:none} /* thumb-button settings mean nothing with a mouse (menu and pause) */
 body.touch .fsr{display:none} /* full screen is a PC setting (Steam); phones keep the browser's own */
 #resetBtn{margin-top:14px}

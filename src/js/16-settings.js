@@ -7,6 +7,7 @@ function applySet() {
   for (const b of $('sizeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.v === SET.bs));
   for (const b of $('gfxSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === SET.gfx));
   for (const b of $('fpsSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.fps));
+  for (const b of $('capSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.cap));
   if (!SET.fps) $('fpsTag').textContent = '';
   if (SET.gfx === 'low') {
     lod = 2;
@@ -89,6 +90,12 @@ $('fpsSeg').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   SET.fps = t.dataset.v === '1';
+  applySet();
+});
+$('capSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  SET.cap = b.dataset.v === '1';
   applySet();
 });
 $('diffSeg').addEventListener('click', (e) => {

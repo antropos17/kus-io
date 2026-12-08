@@ -28,7 +28,7 @@ let mode = 'free',
   prevBest3 = 0,
   lastFx = '';
 let run = runRecord(0); // the run's record (10-run): totals across lives in the timed mode, its missions, its payout
-const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
+const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false, cap: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
 const DIFFS = {
   // start mass, how eagerly bots go for you, seconds between lucky escapes (0 = none), your speed edge, how long a bot keeps chasing
   easy: { start: 55, hunt: 0.5, grace: 7, speed: 1.12, chase: 2.5 },
@@ -132,8 +132,20 @@ function setPad(on) {
   }
 }
 function haptic(ms) {
-  // a tap in the hand on every bite, where the device allows it
+  // a tap in the hand on every bite, where the device allows it: the gamepad's rumble in pad mode, the app's own haptics
+  // (iPhone Safari has no navigator.vibrate), Telegram's, or the phone's vibration
   try {
+    if (padMode) {
+      const g = navigator.getGamepads && navigator.getGamepads()[pad.idx],
+        va = g && g.vibrationActuator;
+      if (va && va.playEffect) {
+        const k = Math.min(1, ms / 35);
+        va.playEffect('dual-rumble', { duration: Math.round(ms * 2.5), strongMagnitude: 0.6 * k, weakMagnitude: k }).catch(() => {});
+      }
+      return;
+    }
+    const nat = PLATFORM === 'app' && window.KUS_NATIVE;
+    if (nat && typeof nat.haptic === 'function') return void nat.haptic(ms > 20 ? 'heavy' : 'light');
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(ms > 20 ? 'heavy' : 'light');
     else if (touchMode && navigator.vibrate) navigator.vibrate(ms);
