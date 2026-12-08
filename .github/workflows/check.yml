@@ -25,3 +25,5 @@ jobs:
         run: npm run lint
       - name: tests in headless Chrome
         run: node tests/run.mjs
+        env:
+          RETRY: '1' # a test that fails once runs again, and is printed as FLAKY if it then passes

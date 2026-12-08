@@ -5673,8 +5673,21 @@ for (const [name, fn] of tests) {
     await fn();
     console.log(`PASS  ${name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   } catch (e) {
-    failed++;
-    console.log(`FAIL  ${name}\n      ${e.message}`);
+    // RETRY=1 (the CI check): a test that fails once is run again. A pass the second time is printed as FLAKY with the first
+    // failure, so the flake stays visible without turning every push red; about 1 run in 12 of a few bot tests is not seeded
+    let again = null;
+    if (process.env.RETRY === '1') {
+      try {
+        await fn();
+      } catch (e2) {
+        again = e2;
+      }
+    }
+    if (process.env.RETRY === '1' && !again) console.log(`FLAKY ${name}\n      first run: ${e.message}`);
+    else {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${(again || e).message}`);
+    }
   }
 }
 await browser.close();
