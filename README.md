@@ -6,7 +6,7 @@ A browser game in the spirit of agar.io where soft candies bite pieces off each 
 
 ### [Play in the browser](https://antropos17.github.io/kus-io/)
 
-Works on a PC and on a phone, nothing to install. The game's interface is in Russian.
+Works on a PC and on a phone, nothing to install. The game speaks Russian and English; in English it is BITE.io: [antropos17.github.io/kus-io/en](https://antropos17.github.io/kus-io/en/). It opens with the splash of Dopaminica, the studio behind it, once a session.
 
 ## What kind of game it is
 
@@ -26,7 +26,7 @@ If a ×5 or longer streak runs out on its own in a run without cheats, a runaway
 
 <p align="center">
   <img src="docs/media/phone-play.png" width="250" alt="Playing on a phone: the joystick under the thumb on the left, the bite and tongue buttons on the right, the cream mass, sugar and event pills at the top left, the leaderboard and the minimap at the top right">
-  <img src="docs/media/phone-menu.png" width="250" alt="The short menu of a first visit: logo, one line about the game, name, flavour and the Play button">
+  <img src="docs/media/phone-menu.png" width="250" alt="The short menu of a first visit: logo, one line about the game, name, flavour and the Play button, the studio's O in the bitten corner">
   <img src="docs/media/phone-daily.png" width="250" alt="The end of a candy-of-the-day run: mass, bites, candies eaten whole, sugar earned and a pick of three candies">
 </p>
 <p align="center"><sub>Phone: playing, the first-visit menu, the end of a candy-of-the-day run</sub></p>

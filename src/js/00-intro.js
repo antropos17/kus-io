@@ -25,6 +25,8 @@ const intro = (() => {
   }
   const v = el.querySelector('video:not(.fill)'),
     fill = el.querySelector('video.fill'), // the blurred copy round it on a wide screen; on a phone CSS hides it
+    tone = document.querySelector('meta[name=theme-color]'), // the phone's status bar: the splash's navy while it is up
+    was = tone && tone.content,
     wide = !!fill && getComputedStyle(fill).display !== 'none',
     timers = [];
   let up = true,
@@ -44,6 +46,7 @@ const intro = (() => {
       sessionStorage.setItem('kus.intro', '1');
     } catch (e) {}
     el.className = 'out'; // fades out but still takes the taps, so the tap that skipped it cannot press «Играть» below
+    if (tone) tone.content = was;
     setTimeout(() => el.parentNode && el.parentNode.removeChild(el), 400);
   };
   const play = (m, then, fail) => {
@@ -129,6 +132,7 @@ const intro = (() => {
     if (wait) press();
   };
   el.className = '';
+  if (tone) tone.content = '#141a57';
   v.playsInline = true;
   v.src = INTRO_MP4;
   if (wide) {

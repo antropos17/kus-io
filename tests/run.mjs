@@ -115,6 +115,7 @@ test('intro: the loading screen goes at once; the Dopaminica splash plays once a
         menu: !document.getElementById('menu').classList.contains('hidden'),
         run: window.__kus.state,
         seen: sessionStorage.getItem('kus.intro'),
+        tone: document.querySelector('meta[name=theme-color]').content, // the phone's status bar
       };
     });
   // the test browser allows sound without a tap (--autoplay-policy): the splash plays at once, with sound
@@ -131,14 +132,17 @@ test('intro: the loading screen goes at once; the Dopaminica splash plays once a
     await page.waitForTimeout(900);
     const s0 = await state(page);
     assert(
-      s0.el && s0.cls === '' && s0.t > 0.2 && !s0.muted && !s0.hint && s0.seen === null,
-      `${how}: the splash should be playing with sound: ${JSON.stringify(s0)}`,
+      s0.el && s0.cls === '' && s0.t > 0.2 && !s0.muted && !s0.hint && s0.seen === null && s0.tone === '#141a57',
+      `${how}: the splash should be playing with sound under a navy status bar: ${JSON.stringify(s0)}`,
     );
     if (how === 'tap') await page.tap('#intro');
     if (how === 'key') await page.keyboard.press('Enter'); // Enter on the menu would start a run: the splash takes it
     await page.waitForTimeout(how === 'end' ? 5200 : 700);
     const s1 = await state(page);
-    assert(!s1.el && s1.menu && s1.run !== 'play' && s1.seen === '1', `${how}: the splash should be gone and the menu up: ${JSON.stringify(s1)}`);
+    assert(
+      !s1.el && s1.menu && s1.run !== 'play' && s1.seen === '1' && s1.tone === '#140b08',
+      `${how}: the splash should be gone, the menu up and the status bar the game's again: ${JSON.stringify(s1)}`,
+    );
     assert(errors.length === 0, `${how}: ${errors.join(' | ')}`);
     await ctx.close();
   }
@@ -201,7 +205,7 @@ test('intro: the loading screen goes at once; the Dopaminica splash plays once a
 test('first visit: short menu fits 360x640, one tap plays, a snack waits; full menu after a finished run', async () => {
   for (const locale of ['ru-RU', 'en-US'])
     try {
-      const g = await open({ locale, width: 360, height: 640, touch: true, dpr: 2, play: false });
+      const g = await open({ locale, width: 360, height: 640, touch: true, dpr: 2, play: false, origin: 'https://kus.test' });
       const menu = () =>
         g.page.evaluate(() => {
           const c = document.querySelector('#menu .card'),
@@ -661,7 +665,7 @@ test("ledger: the payout moves a clean run's pot plus the root of its peak mass 
 });
 
 test("ledger: the missions' debt reaches the bank on the next start once, and a payout settles it", async () => {
-  const g = await open({ play: false });
+  const g = await open({ play: false, origin: 'https://kus.test' });
   const bank = () => g.page.evaluate(() => [window.__kus.sugar, localStorage.getItem('kus.sugar')].join());
   const reload = async () => {
     await g.page.reload();
@@ -980,7 +984,7 @@ test('sugar: none for a run with cheats', async () => {
 });
 
 test('missions: the sugar of a mission finished in a run the app never ended is paid on the next start, once', async () => {
-  const g = await open({ play: false, returning: true });
+  const g = await open({ play: false, returning: true, origin: 'https://kus.test' });
   const reload = async () => {
     await g.page.reload();
     await g.page.waitForTimeout(600);
@@ -1040,7 +1044,7 @@ test('missions: the sugar of a mission finished in a run the app never ended is 
 });
 
 test('wardrobe: old saves keep what they had, a broken save does not break, buying is exact', async () => {
-  const g = await open({ play: false });
+  const g = await open({ play: false, origin: 'https://kus.test' });
   const reload = async () => {
     await g.page.reload();
     await g.page.waitForTimeout(600);
@@ -1625,7 +1629,7 @@ test('trail: particles start outside the rim, behind the candy', async () => {
 });
 
 test('tray: switching rebuilds the pattern, the menu world shows it, the choice is kept', async () => {
-  const g = await open({ play: false, returning: true });
+  const g = await open({ play: false, returning: true, origin: 'https://kus.test' });
   // the entities are cleared inside the same synchronous call as the render, so only the tray is under the sampled patch
   const shade = () =>
     g.page.evaluate(() => {
@@ -1712,7 +1716,7 @@ test('missions: a done mission pays sugar and opens no pattern', async () => {
 });
 
 test('missions: time, combo and mass stop growing at their caps', async () => {
-  const g = await open({ play: false, returning: true });
+  const g = await open({ play: false, returning: true, origin: 'https://kus.test' });
   const r = await g.page.evaluate(() => {
     const k = window.__kus,
       need = {};
@@ -1903,7 +1907,7 @@ test('album: a bot swallowed whole opens its sticker, a repeat only counts, the 
 });
 
 test('album: a rarer sticker opens on its NEED-th swallow, shows its progress, and old saves keep what they had', async () => {
-  const g = await open({ play: false });
+  const g = await open({ play: false, origin: 'https://kus.test' });
   const r = await g.page.evaluate(`(() => { const k0 = window.__kus; k0.pause(true); k0.setMode('t3'); k0.startGame(); ${QUIET} ${EAT}
     const out = { need: k.NEED[k.STICKERS.find((s) => s.id === 'Пудинг').tier] }, feed = () => document.getElementById('feed').textContent;
     const tag = () => document.querySelector('#album .st[data-id="Пудинг"]');
@@ -2926,7 +2930,7 @@ test('settings: phone buttons on the left by default, the hand switch is remembe
         saved: JSON.parse(localStorage.getItem('kus.set') || 'null'),
       };
     });
-  const g = await open({ width: 390, height: 844, touch: true });
+  const g = await open({ width: 390, height: 844, touch: true, origin: 'https://kus.test' });
   const fresh = await side(g.page);
   assert(
     fresh.lefty && fresh.dash < fresh.w / 2 && fresh.tongue < fresh.w / 2 && fresh.pressed === '1',
@@ -2945,7 +2949,7 @@ test('settings: phone buttons on the left by default, the hand switch is remembe
   const again = await side(g.page);
   assert(!again.lefty && again.dash > again.w / 2, `the chosen «Справа» must survive a reload: ${JSON.stringify(again)}`);
   await g.close();
-  const old = await open({ width: 390, height: 844, touch: true, play: false });
+  const old = await open({ width: 390, height: 844, touch: true, play: false, origin: 'https://kus.test' });
   await old.page.evaluate(() => localStorage.setItem('kus.set', JSON.stringify({ lefty: false, bs: 1, gfx: 'auto', fps: false })));
   await old.page.reload();
   await old.page.waitForTimeout(600);
@@ -4121,30 +4125,43 @@ test('platform: web, app and steam; the store builds hide the admin, ignore save
   }
 });
 
-test('icons: the tab icon is drawn by drawIcon; the store icons are opaque, the Android front layer stays inside the safe circle', async () => {
-  // the tab icon (and «Add to Home Screen») is still the page's own vector candy
+test('icons: the tab and home-screen icons are the store picture; the store icons are opaque, the Android front layer stays inside the safe circle', async () => {
+  // the page carries its own two icons (npm run icons writes them into src/index.html): the same picture as the App Store icon
   const g = await open({ play: false });
-  const o = await g.page.evaluate(() => {
-    const k = window.__kus,
-      canvas = (s) => {
-        const c = document.createElement('canvas');
-        c.width = c.height = s;
-        return c;
-      };
-    const tab = canvas(180);
-    k.drawIcon(tab.getContext('2d'), 180);
-    const o = { tab: tab.toDataURL('image/png') === document.querySelector('link[rel=apple-touch-icon]').href };
-    // with no square of its own the icon must not erase what is under it
-    const sp = canvas(1024),
-      sg = sp.getContext('2d');
-    sg.fillStyle = '#140b08';
-    sg.fillRect(0, 0, 1024, 1024);
-    k.drawIcon(sg, 1024, { bg: false });
-    o.bite = [...sg.getImageData(Math.round((150 / 180) * 1024), Math.round((40 / 180) * 1024), 1, 1).data].join();
+  const storeIcon = 'data:image/png;base64,' + readFileSync(join(root, 'store', 'icon-only.png')).toString('base64');
+  const o = await g.page.evaluate(async (only) => {
+    const load = async (u) => {
+      const i = new Image();
+      i.src = u;
+      await i.decode();
+      return i;
+    };
+    const px = (img, n) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0, n, n);
+      return x.getImageData(0, 0, n, n).data;
+    };
+    const tab = [...document.querySelectorAll('link[rel=icon]')],
+      home = [...document.querySelectorAll('link[rel=apple-touch-icon]')];
+    const o = { tabs: tab.length, homes: home.length, png: [...tab, ...home].every((l) => l.href.startsWith('data:image/png;base64,')) };
+    if (tab.length !== 1 || home.length !== 1) return o;
+    const t = await load(tab[0].href),
+      h = await load(home[0].href),
+      s = await load(only);
+    o.tab = [t.naturalWidth, t.naturalHeight].join('x');
+    o.home = [h.naturalWidth, h.naturalHeight].join('x');
+    const a = px(h, 180),
+      b = px(s, 180);
+    let d = 0;
+    for (let i = 0; i < a.length; i += 4) d += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    o.diff = d / (180 * 180 * 3);
     return o;
-  });
-  assert(o.tab, 'the tab icon is not what drawIcon(g, 180) draws');
-  assert(o.bite === '20,11,8,255', `the bite erased the ground under the icon: ${o.bite}`);
+  }, storeIcon);
+  assert(o.tabs === 1 && o.homes === 1 && o.png, `one PNG tab icon and one home-screen icon in <head>: ${JSON.stringify(o)}`);
+  assert(o.tab === '64x64' && o.home === '180x180', `icon sizes: ${JSON.stringify(o)}`);
+  assert(o.diff < 6, `the home-screen icon is not the store picture (mean difference ${o.diff.toFixed(1)})`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
   // the store files from tools/icons.mjs: the Dopaminica artwork with the studio O
@@ -5225,7 +5242,7 @@ test('shop: only the app with a bridge has the shop button; web, steam and an ap
 });
 
 test('ads: a watched ad pays AD_SUGAR and spends one of three a day', async () => {
-  const g = await open({ init: NATFAKE, play: false, returning: true });
+  const g = await open({ init: NATFAKE, play: false, returning: true, origin: 'https://localhost' });
   const o = await g.page.evaluate(`(async () => { ${SLEEP}
     const out = {}, bank0 = k.sugar;
     k.openShop();
@@ -5457,7 +5474,7 @@ test('packs: ok pays once; cancel pays nothing; error says money was not taken; 
 });
 
 test('packs: the same transaction from buy and from onPurchase pays once, also after a reload', async () => {
-  const g = await open({ init: PRICED, play: false, returning: true });
+  const g = await open({ init: PRICED, play: false, returning: true, origin: 'https://localhost' });
   const a = await g.page.evaluate(`(async () => { ${SLEEP}
     const out = {}, bank0 = k.sugar;
     __nat.buy = { status: 'ok', tx: 't9' };
