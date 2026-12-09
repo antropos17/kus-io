@@ -9,6 +9,8 @@
 //                                           opens on the very frame the splash video starts from (no text, one for both languages)
 //   play-512.png         512, no alpha      the Google Play listing icon
 //   kus.ico              16…256             Windows: the desktop build's window, taskbar and Steam client icon
+// the Android app's own files in android/app/src/main/res/: the launcher icons (legacy, and the adaptive front and back
+// layers for every density) and the splash for both orientations, from the same pictures;
 // and in src/index.html, inside the one file: the tab icon (64, <link rel="icon">) and the «Add to Home Screen» icon
 // (180, <link rel="apple-touch-icon">), the same picture as palette PNGs of 256 colours.
 // Uses the installed Chrome (CHROME=/path overrides it).
@@ -50,12 +52,14 @@ await page.evaluate(
 
 // Compose in the page and bring the RGBA back. kind: 'icon' (artwork + O in the corner), 'back' (artwork in the visible
 // square of an Android layer), 'front' (the O alone at distance d from the centre, down and right), 'splash'.
-async function draw(size, kind, d = 0) {
+async function draw(size, kind, d = 0, h = 0) {
+  // h: a splash of size × h instead of a square
   const b64 = await page.evaluate(
-    ({ size, kind, d, MARK, NAVY }) => {
+    ({ size, kind, d, h, MARK, NAVY }) => {
       const { icon, mark, first } = window.A,
         c = document.createElement('canvas');
-      c.width = c.height = size;
+      c.width = size;
+      c.height = h || size;
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
       const o = (cx, cy, h, turn) => {
@@ -88,16 +92,16 @@ async function draw(size, kind, d = 0) {
         o(s, s, 0.2 * size, -12);
       } else {
         g.fillStyle = NAVY;
-        g.fillRect(0, 0, size, size);
-        const w = (size * first.width) / first.height;
-        g.drawImage(first, (size - w) / 2, 0, w, size);
+        g.fillRect(0, 0, c.width, c.height);
+        const w = (c.height * first.width) / first.height;
+        g.drawImage(first, (c.width - w) / 2, 0, w, c.height);
       }
-      const px = g.getImageData(0, 0, size, size).data;
+      const px = g.getImageData(0, 0, c.width, c.height).data;
       let s = '';
       for (let i = 0; i < px.length; i += 32768) s += String.fromCharCode.apply(null, px.subarray(i, i + 32768));
       return btoa(s);
     },
-    { size, kind, d, MARK, NAVY },
+    { size, kind, d, h, MARK, NAVY },
   );
   return Buffer.from(b64, 'base64');
 }
@@ -167,6 +171,38 @@ if (!old.test(html)) throw new Error('src/index.html: no <link rel="icon"> line 
 if (errors.length) throw new Error(`page errors, src/index.html not written: ${errors.join(' | ')}`);
 html = html.replace(old, links.join('\n') + '\n');
 writeFileSync(tpl, html);
+
+// Android: the files Capacitor's template put in res/, drawn anew at the same names and sizes
+const res = join(root, 'android/app/src/main/res');
+function saveRes(name, png, w, h, alpha) {
+  if (png.readUInt32BE(16) !== w || png.readUInt32BE(20) !== h || png[25] !== (alpha ? 6 : 2)) throw new Error(`${name}: wrong size or colour type`);
+  if (errors.length) throw new Error(`page errors, ${name} not written: ${errors.join(' | ')}`);
+  mkdirSync(dirname(join(res, name)), { recursive: true });
+  writeFileSync(join(res, name), png);
+}
+const DPI = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [dn, k] of Object.entries(DPI)) {
+  const n = 48 * k,
+    f = 108 * k,
+    legacy = truePng(await draw(n, 'icon'), n, n);
+  saveRes(`mipmap-${dn}/ic_launcher.png`, legacy, n, n, true);
+  saveRes(`mipmap-${dn}/ic_launcher_round.png`, legacy, n, n, true);
+  saveRes(`mipmap-${dn}/ic_launcher_foreground.png`, truePng(await draw(f, 'front', (d * f) / 1024), f, f), f, f, true);
+  saveRes(`mipmap-${dn}/ic_launcher_background.png`, truePng(await draw(f, 'back'), f, f, false), f, f, false);
+}
+const splash = async (name, w, h) => saveRes(name, truePng(await draw(w, 'splash', 0, h), w, h, false), w, h, false);
+await splash('drawable/splash.png', 480, 320);
+for (const [dn, w, h] of [
+  ['mdpi', 320, 480],
+  ['hdpi', 480, 800],
+  ['xhdpi', 720, 1280],
+  ['xxhdpi', 960, 1600],
+  ['xxxhdpi', 1280, 1920],
+]) {
+  await splash(`drawable-port-${dn}/splash.png`, w, h);
+  await splash(`drawable-land-${dn}/splash.png`, h, w);
+}
+console.log('android/app/src/main/res: launcher icons, adaptive layers and splashes');
 
 await browser.close();
 process.exit(0); // the Chrome pipe can keep node waiting after close

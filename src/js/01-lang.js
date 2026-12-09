@@ -3,10 +3,8 @@
 // phone's language: ru, be and kk phones get Russian.
 // Switching reloads the page, so everything is drawn once in one language and nothing needs re-rendering.
 const LANG = (() => {
-  try {
-    const s = localStorage.getItem('kus.lang');
-    if (s === 'ru' || s === 'en') return s;
-  } catch (e) {}
+  const s = save.str('kus.lang');
+  if (s === 'ru' || s === 'en') return s;
   const q = /[?&]lang=(ru|en)(?:&|#|$)/.exec(location.search); // the English page en/ sends players here with ?lang=en
   if (q) return q[1];
   const nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
@@ -56,11 +54,19 @@ const STR = {
   'sec.set': ['Настройки', 'Settings'],
   'sec.help': ['Как играть', 'How to play'],
   'help.sub': ['управление и советы', 'controls and tips'],
-  'help.mouse': ['<b>Мышь</b>: куда смотрит пасть', '<b>Mouse</b>: where the mouth looks'],
+  'sec.about': ['Об игре', 'About'],
+  'about.game': ['<b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT', '<b>KUS.io</b> © 2026 Antropos7, game code under the MIT licence'],
+  'about.fonts': [
+    '<b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1',
+    '<b>Fonts</b> Nunito and Rubik Bubbles: SIL Open Font License 1.1',
+  ],
+  'about.sfx': ['<b>Звуки</b> сделаны в earshot (MIT)', '<b>Sounds</b> made with earshot (MIT)'],
+  'about.lic': ['Тексты лицензий', 'Licence texts'],
+  'help.mouse': ['<b>Мышь, WASD или стрелки</b>: куда плыть', '<b>Mouse, WASD or arrows</b>: where to swim'],
   'help.space': ['<b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее', '<b>Space, click or “Bite!”</b>: a dash with a stronger bite'],
   'help.shift': [
-    '<b>Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти',
-    '<b>Shift, right click or “Tongue”</b>: a sticky tongue pulls prey to your mouth',
+    '<b>E, Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти',
+    '<b>E, Shift, right click or “Tongue”</b>: a sticky tongue pulls prey to your mouth',
   ],
   'help.finger': ['<b>Води пальцем по экрану</b>: под ним появится джойстик', '<b>Drag a finger on the screen</b>: a joystick appears under it'],
   'help.kus': ['<b>«Кусь»</b>: рывок с укусом посильнее, можно держать', '<b>“Bite!”</b>: a dash with a stronger bite, you can hold it'],
@@ -121,6 +127,18 @@ const STR = {
   'set.fps': ['Счётчик кадров', 'Frame counter'],
   'set.fps0': ['Без счётчика кадров', 'No frame counter'],
   'set.fps1': ['Показывать FPS', 'Show FPS'],
+  'set.cap': ['Частота кадров', 'Frame rate'],
+  'set.cap0': ['Кадры без ограничения', 'Uncapped frames'],
+  'set.cap1': ['Не больше 60 кадров', '60 fps at most'],
+  'set.screen': ['Экран', 'Screen'],
+  'set.win': ['В окне', 'Windowed'],
+  'set.full': ['Весь экран', 'Full screen'],
+  'set.reset': ['Сбросить прогресс', 'Reset progress'],
+  'set.reset2': ['Нажми ещё раз, чтобы удалить', 'Press again to delete'],
+  'set.resetNote': [
+    'Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.',
+    'Sugar, wardrobe, album, missions and records will be deleted. Language and settings stay.',
+  ],
   'pause.menu': ['Выйти в меню', 'Quit to menu'],
   // the menu, missions, admin panel and candy of the day built in JS
   'a.mute': ['Выключить звук', 'Mute'],

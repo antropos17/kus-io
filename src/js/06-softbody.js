@@ -287,7 +287,7 @@ function updateBlob(b, dt) {
   capMass(b);
   const dx = b.tx - b.x,
     dy = b.ty - b.y,
-    dist = Math.hypot(dx, dy),
+    dist = hyp(dx, dy),
     maxV = b.maxSpeed();
   let tvx = 0,
     tvy = 0;
@@ -352,7 +352,7 @@ function computeTargets(b) {
     N = pts.length,
     R = b.Rs,
     va = Math.atan2(b.vy, b.vx);
-  const st = clamp(Math.hypot(b.vx, b.vy) / (b.maxSpeed() + 1), 0, 1.8) * 0.065 + (b.dashT > 0 || b.dodgeT > 0 ? 0.1 : 0);
+  const st = clamp(hyp(b.vx, b.vy) / (b.maxSpeed() + 1), 0, 1.8) * 0.065 + (b.dashT > 0 || b.dodgeT > 0 ? 0.1 : 0);
   const hasW = b.wounds.length > 0,
     t = time,
     ph = b.phase;
@@ -361,7 +361,7 @@ function computeTargets(b) {
   if (b.sq !== 0) {
     const X = st * Math.cos(a2) + b.sq * Math.cos(2 * b.sqA),
       Y = st * Math.sin(a2) + b.sq * Math.sin(2 * b.sqA);
-    c2 = Math.hypot(X, Y);
+    c2 = hyp(X, Y);
     a2 = Math.atan2(Y, X);
   }
   const rip = lod < 2 ? b.rip : null,
@@ -443,7 +443,7 @@ function stepPoints(b, h) {
     p.y += p.vy * h;
     const ex = p.x - p.tx,
       ey = p.y - p.ty,
-      e = Math.hypot(ex, ey);
+      e = hyp(ex, ey);
     if (e > lim) {
       const s = lim / e;
       p.x = p.tx + ex * s;
@@ -490,7 +490,7 @@ function applyContact(b, ct) {
     if ((p.x - b.x) * ct.nx + (p.y - b.y) * ct.ny <= 0) continue;
     const dx = p.x - ct.qx,
       dy = p.y - ct.qy,
-      d = Math.hypot(dx, dy) || 1e-6;
+      d = hyp(dx, dy) || 1e-6;
     if (ct.inside ? d <= ct.rc : d >= ct.rc) continue;
     const s = ct.rc / d,
       rx = dx / d,
@@ -505,6 +505,24 @@ function applyContact(b, ct) {
   }
 }
 
+// contacts live one collision pass: they come from a pool emptied at its start instead of a new object per pair per frame
+const ctPool = [];
+let ctUsed = 0;
+function ctGet(plane, inside, nx, ny, px, py, qx, qy, rc) {
+  let c = ctPool[ctUsed];
+  if (!c) c = ctPool[ctUsed] = { plane: false, inside: false, nx: 0, ny: 0, px: 0, py: 0, qx: 0, qy: 0, rc: 0 };
+  ctUsed++;
+  c.plane = plane;
+  c.inside = inside;
+  c.nx = nx;
+  c.ny = ny;
+  c.px = px;
+  c.py = py;
+  c.qx = qx;
+  c.qy = qy;
+  c.rc = rc;
+  return c;
+}
 // interface between two pressed bodies: flat for equals, curving into the bigger, softer one
 function contactPair(A, B, nx, ny, overlap) {
   const big = A.Rs >= B.Rs ? A : B,
@@ -517,19 +535,20 @@ function contactPair(A, B, nx, ny, overlap) {
   const px = big.x + sx * rho,
     py = big.y + sy * rho;
   if (rL - rS < rS * 0.12) {
-    if (big.biteTgt !== small) big.contacts.push({ plane: true, px, py, nx: sx, ny: sy });
-    if (small.biteTgt !== big) small.contacts.push({ plane: true, px, py, nx: -sx, ny: -sy });
+    if (big.biteTgt !== small) big.contacts.push(ctGet(true, false, sx, sy, px, py, 0, 0, 0));
+    if (small.biteTgt !== big) small.contacts.push(ctGet(true, false, -sx, -sy, px, py, 0, 0, 0));
   } else {
     const rc = (rS * rL) / (rL - rS),
       qx = px + sx * rc,
       qy = py + sy * rc;
-    if (big.biteTgt !== small) big.contacts.push({ plane: false, qx, qy, rc, inside: false, nx: sx, ny: sy });
-    if (small.biteTgt !== big) small.contacts.push({ plane: false, qx, qy, rc, inside: true, nx: -sx, ny: -sy });
+    if (big.biteTgt !== small) big.contacts.push(ctGet(false, false, sx, sy, 0, 0, qx, qy, rc));
+    if (small.biteTgt !== big) small.contacts.push(ctGet(false, true, -sx, -sy, 0, 0, qx, qy, rc));
   }
 }
 
 function collideAll(dt) {
   for (const b of blobs) b.contacts.length = 0;
+  ctUsed = 0;
   const n = blobs.length;
   for (let i = 0; i < n; i++) {
     const A = blobs[i];
@@ -541,12 +560,12 @@ function collideAll(dt) {
         dy = B.y - A.y;
       const rs = A.Rs + B.Rs;
       if (dx > rs || dx < -rs || dy > rs || dy < -rs) continue;
-      let d = Math.hypot(dx, dy);
+      let d = hyp(dx, dy);
       if (d >= rs) continue;
       if (d < 1e-3) {
         dx = rand(-1, 1);
         dy = rand(-1, 1);
-        d = Math.hypot(dx, dy) || 1;
+        d = hyp(dx, dy) || 1;
       }
       const nx = dx / d,
         ny = dy / d,
@@ -581,7 +600,7 @@ function collideAll(dt) {
         }
         if ((A.isPlayer || B.isPlayer) && rv < -260) Sfx.boing(Math.min(1, -rv / 700));
       }
-      const ov = rs - Math.hypot(B.x - A.x, B.y - A.y);
+      const ov = rs - hyp(B.x - A.x, B.y - A.y);
       if (ov > 0) contactPair(A, B, nx, ny, ov);
     }
   }

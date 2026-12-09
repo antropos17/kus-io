@@ -3,9 +3,7 @@
 // The ledger keeps the numbers and their saves; showing them is the caller's job.
 let sugar = 0; // the bank, spent in the wardrobe and on the chest's reroll
 function saveSugar() {
-  try {
-    localStorage.setItem('kus.sugar', String(sugar));
-  } catch (e) {}
+  save.set('kus.sugar', String(sugar));
 }
 function ledgerAdd(n) {
   sugar += n;
@@ -39,9 +37,7 @@ function ledgerOwe(n) {
 }
 function ledgerLoad() {
   // at boot, once the missions' save is read: the bank, plus the debt of a run that never got its payout
-  try {
-    sugar = Math.max(0, parseInt(localStorage.getItem('kus.sugar'), 10) || 0);
-  } catch (e) {}
+  sugar = Math.max(0, save.int('kus.sugar'));
   if (M.owed > 0) {
     sugar += M.owed;
     M.owed = 0;

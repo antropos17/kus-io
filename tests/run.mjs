@@ -239,10 +239,7 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
           small: q && q.mass < P.mass / 2,
         };
       });
-      assert(
-        p.state === 'play' && p.name === (locale === 'en-US' ? 'Biter' : 'Кусака'),
-        `Play with an empty name: state ${p.state}, name ${p.name}`,
-      );
+      assert(p.state === 'play' && p.name === (locale === 'en-US' ? 'Biter' : 'Кусака'), `Play with an empty name: state ${p.state}, name ${p.name}`);
       assert(p.diff === 'normal' && p.mode === 'free', `first run must be normal and free, got ${p.diff}/${p.mode}`);
       assert(p.gap !== null && p.gap < 120 && p.small, `no small snack in front of the new player (gap ${p.gap})`);
       await g.page.tap('#pauseBtn');
@@ -262,7 +259,7 @@ test('first visit: short menu fits 360x640, one tap plays, a snack waits; full m
     }
 });
 
-test('first visit: a hungry bot right next to the newcomer\'s snack leaves it for the player', async () => {
+test("first visit: a hungry bot right next to the newcomer's snack leaves it for the player", async () => {
   const g = await open();
   const r = await g.page.evaluate(`(() => { ${QUIET}
     const S = k.spawnBot(14), B = k.spawnBot(60);
@@ -714,6 +711,33 @@ test("ledger: only the ledger writes the bank and the run's pot (and the setSuga
         if (write.test(line) && !(f === '17-boot.js' && /^\s*sugar = v;/.test(line))) found.push(`${f}:${i + 1}: ${line.trim()}`);
       });
   assert(found.length === 0, `sugar written outside 02-ledger.js:\n        ${found.join('\n        ')}`);
+});
+
+test('save: only 00-save.js touches localStorage', async () => {
+  const dir = join(root, 'src', 'js'),
+    found = [];
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.js') && n !== '00-save.js' && !n.endsWith('-data.js')))
+    readFileSync(join(dir, f), 'utf8')
+      .split('\n')
+      .forEach((line, i) => /\blocalStorage\b/.test(line) && found.push(`${f}:${i + 1}: ${line.trim()}`));
+  assert(found.length === 0, `localStorage used outside 00-save.js:\n        ${found.join('\n        ')}`);
+});
+
+test('save: a broken key gives its default and the keys after it still load', async () => {
+  const g = await open({
+    play: false,
+    init: `localStorage.setItem('kus.best', '40');
+      localStorage.setItem('kus.set', '{broken');
+      localStorage.setItem('kus.seen', 'not json');
+      localStorage.setItem('kus.daily', '[[[');
+      localStorage.setItem('kus.m', JSON.stringify({ seq: 7, act: [], open: ['waffle'], owed: 0 }));
+      localStorage.setItem('kus.sugar', '123');`,
+  });
+  const r = await g.page.evaluate(() => ({ seq: window.__kus.M.seq, open: window.__kus.M.open.join(), sugar: window.__kus.sugar }));
+  assert(r.seq >= 7 && r.open === 'waffle', `missions after a broken kus.set did not load: ${JSON.stringify(r)}`);
+  assert(r.sugar === 123, `the bank did not load: ${r.sugar}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
 });
 
 test('run: a run is paid out once, however many times its end is called', async () => {
@@ -2113,7 +2137,10 @@ test('daily: best of the day and days in a row, two missed days break the streak
   assert(r.b.best === 70 && r.b.streak === 2 && r.overB.includes('2 дня подряд'), `next day: ${JSON.stringify(r.b)} "${r.overB}"`);
   assert(r.c.streak === 3 && r.c.top === 3, `third day: ${JSON.stringify(r.c)}`);
   assert(r.gone === 0, 'two missed days must show no streak');
-  assert(r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3') && !r.overD.includes('❄'), `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`);
+  assert(
+    r.d.streak === 1 && r.d.top === 3 && r.d.best === 60 && r.overD.includes('рекорд 3') && !r.overD.includes('❄'),
+    `after a gap: ${JSON.stringify(r.d)} "${r.overD}"`,
+  );
   assert(r.saved && r.saved.d === 20261128 && r.saved.best === 60 && r.saved.fz === 0, `kus.daily: ${JSON.stringify(r.saved)}`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
@@ -2132,7 +2159,10 @@ test('daily: a freeze forgives one missed day, then not again for 7 days', async
     out.saved = JSON.parse(localStorage.getItem('kus.daily'));
     localStorage.removeItem('kus.daily'); return out; })()`);
   assert(r.kept === 3, `a single missed day must keep the streak on show: ${r.kept}`);
-  assert(r.a.streak === 4 && r.a.fz === 20261126 && r.overA.includes('4 дня подряд') && r.overA.includes('❄ пропуск прощён'), `forgiven: ${JSON.stringify(r.a)} "${r.overA}"`);
+  assert(
+    r.a.streak === 4 && r.a.fz === 20261126 && r.overA.includes('4 дня подряд') && r.overA.includes('❄ пропуск прощён'),
+    `forgiven: ${JSON.stringify(r.a)} "${r.overA}"`,
+  );
   assert(!r.overA2.includes('❄') && !r.overB.includes('❄'), `the note is for the forgiving run only: "${r.overA2}" "${r.overB}"`);
   assert(r.gone === 0 && r.c.streak === 1 && r.c.fz === 20261126, `a second miss inside the week breaks it: ${r.gone} ${JSON.stringify(r.c)}`);
   assert(r.d.streak === 4 && r.d.fz === 20261203 && r.d.top === 5, `a week later the freeze is back: ${JSON.stringify(r.d)}`);
@@ -3988,7 +4018,9 @@ test('lang: the og and README screenshot tools pin their language on any machine
     const src = readFileSync(join(root, f), 'utf8'),
       opens = src.match(/new(?:Page|Context)\(\{[^\n]*/g) || [], // the whole call line: the options hold nested objects
       // og.mjs makes og.png in Russian and og-en.png (node tools/og.mjs en) in English, never in the machine's language
-      pinned = (o) => o.includes("locale: 'ru-RU'") || (f === 'tools/og.mjs' && o.includes('locale: LOCALE') && src.includes("const LOCALE = EN ? 'en-US' : 'ru-RU';"));
+      pinned = (o) =>
+        o.includes("locale: 'ru-RU'") ||
+        (f === 'tools/og.mjs' && o.includes('locale: LOCALE') && src.includes("const LOCALE = EN ? 'en-US' : 'ru-RU';"));
     assert(opens.length && opens.every(pinned), `${f}: a browser page without a fixed locale: ${opens.join(' | ')}`);
   }
 });
@@ -4169,7 +4201,12 @@ test('icons: the tab and home-screen icons are the store picture; the store icon
   assert(tool.includes('const SAFE = 66 / 108 / 2;'), 'tools/icons.mjs no longer fits the O to the 66/108 safe circle');
   const page = await browser.newPage();
   const file = (n) => readFileSync(join(root, 'store', n));
-  for (const [n, size] of [['icon-only.png', 1024], ['icon-background.png', 1024], ['play-512.png', 512], ['splash.png', 2732]]) {
+  for (const [n, size] of [
+    ['icon-only.png', 1024],
+    ['icon-background.png', 1024],
+    ['play-512.png', 512],
+    ['splash.png', 2732],
+  ]) {
     const png = file(n);
     assert(png.readUInt32BE(16) === size && png.readUInt32BE(20) === size && png[25] === 2, `store/${n}: not ${size}x${size} without alpha`);
   }
@@ -5223,6 +5260,108 @@ window.KUS_NATIVE = {
 };`;
 const SLEEP = 'const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const k = window.__kus;';
 
+// the real bridge (15-native) over faked Capacitor plugins: AdMob plays what __plug.ad says ('reward', 'closed', 'fail'),
+// Purchases answers buy with __plug.buy ('ok', or an error code: '1' cancelled, '20' pending) and knows __plug.past
+const PLUGADS = `window.__plug = { ad: 'reward', buy: 'ok', past: [], calls: [], cb: null, consent: 'REQUIRED' };
+(() => {
+  const ls = {};
+  const fire = (ev, x) => (ls[ev] || []).forEach((f) => f(x));
+  const AdMob = {
+    requestConsentInfo: async () => (__plug.calls.push('consent'), { status: __plug.consent, isConsentFormAvailable: true }),
+    showConsentForm: async () => (__plug.calls.push('form'), { status: 'OBTAINED' }),
+    initialize: async (o) => { __plug.calls.push('init:' + o.maxAdContentRating); },
+    addListener: (ev, f) => { (ls[ev] = ls[ev] || []).push(f); return Promise.resolve({ remove() { ls[ev] = ls[ev].filter((g) => g !== f); } }); },
+    prepareRewardVideoAd: async (o) => { __plug.calls.push('prep:' + o.npa + ':' + o.isTesting + ':' + o.adId); return { adUnitId: o.adId }; },
+    showRewardVideoAd: () => new Promise((ok, no) => setTimeout(() => {
+      if (__plug.ad === 'fail') { fire('onRewardedVideoAdFailedToShow', {}); return no(new Error('x')); }
+      if (__plug.ad === 'reward') { fire('onRewardedVideoAdReward', { type: 'x', amount: 1 }); ok({ type: 'x', amount: 1 }); }
+      setTimeout(() => fire('onRewardedVideoAdDismissed'), 5);
+    }, 5)),
+  };
+  const product = (id) => ({ identifier: id, priceString: '$' + id.length });
+  const Purchases = {
+    configure: async (o) => { __plug.calls.push('configure:' + o.apiKey); },
+    getProducts: async (o) => (__plug.calls.push('products:' + o.type), { products: o.productIdentifiers.map(product) }),
+    purchaseStoreProduct: async (o) => {
+      __plug.calls.push('buy:' + o.product.identifier);
+      if (__plug.buy !== 'ok') throw { code: __plug.buy, message: 'x' };
+      return { productIdentifier: o.product.identifier, transaction: { transactionIdentifier: 'tx-' + o.product.identifier } };
+    },
+    addCustomerInfoUpdateListener: async (f) => { __plug.cb = f; return 'cb1'; },
+    getCustomerInfo: async () => ({ customerInfo: { nonSubscriptionTransactions: __plug.past } }),
+  };
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { AdMob, Purchases } };
+})();`;
+
+test('native: the AdMob bridge asks consent once, plays non-personalised test ads, and a reward, a closed ad and a failure come back right', async () => {
+  const g = await open({ init: PLUGADS, play: false, returning: true, origin: 'https://localhost' });
+  const o = await g.page.evaluate(`(async () => { ${SLEEP}
+    const out = { bridge: !!window.KUS_NATIVE, buy: !!(window.KUS_NATIVE && window.KUS_NATIVE.buy), shop: !document.getElementById('shopBtn').classList.contains('hidden') };
+    out.r1 = await window.KUS_NATIVE.ad();
+    __plug.ad = 'closed'; out.r2 = await window.KUS_NATIVE.ad();
+    __plug.ad = 'fail'; out.r3 = await window.KUS_NATIVE.ad();
+    out.calls = __plug.calls.join(' ');
+    return out; })()`);
+  assert(o.bridge && !o.buy && o.shop, `ads without a RevenueCat key: the bridge has ads only, and the shop shows: ${JSON.stringify(o)}`);
+  assert(o.r1 === 'reward' && o.r2 === 'closed' && o.r3 === 'error', `results: ${JSON.stringify(o)}`);
+  assert(
+    /^consent form init:Teen prep:true:true:ca-app-pub-3940256099942544\/5224354917 /.test(o.calls),
+    `consent first, then a non-personalised test ad: ${o.calls}`,
+  );
+  assert((o.calls.match(/consent/g) || []).length === 1, `consent and init once per run of the app: ${o.calls}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('native: the RevenueCat bridge lists prices, buys, says cancel and pending, and past purchases pay once', async () => {
+  const g = await open({ init: PLUGADS, play: false, returning: true, origin: 'https://localhost' });
+  const o = await g.page.evaluate(`(async () => { ${SLEEP}
+    k.NATIVE_IDS.revenueCat.android = 'goog_test';
+    const b = k.nativeBridge(window.Capacitor), out = {};
+    out.list = JSON.stringify(await b.products(['sugar_s', 'sugar_m']));
+    out.ok = JSON.stringify(await b.buy('sugar_s'));
+    __plug.buy = '1'; out.cancel = (await b.buy('sugar_m')).status;
+    __plug.buy = '20'; out.pending = (await b.buy('sugar_m')).status;
+    __plug.buy = '5'; out.err = (await b.buy('sugar_m')).status;
+    const got = [];
+    __plug.past = [{ productIdentifier: 'sugar_l', transactionIdentifier: 'old-1' }];
+    b.onPurchase((q) => got.push(q.id + ':' + q.tx));
+    await sleep(30);
+    __plug.cb({ nonSubscriptionTransactions: [{ productIdentifier: 'sugar_m', transactionIdentifier: 'late-2' }] });
+    out.got = got.join(' ');
+    // the shop's credit pays each of those once, however often the store lists them
+    k.setSugar(0);
+    const c1 = k.credit('sugar_l', 'old-1'), c2 = k.credit('sugar_l', 'old-1');
+    out.credit = [c1, c2, k.sugar === k.PACKS.find((p) => p.id === 'sugar_l').sugar].join();
+    out.calls = __plug.calls.filter((c) => !/consent|form|init|prep/.test(c)).join(' ');
+    return out; })()`);
+  assert(o.list === '[{"id":"sugar_s","price":"$7"},{"id":"sugar_m","price":"$7"}]', `prices: ${o.list}`);
+  assert(o.ok === '{"status":"ok","tx":"tx-sugar_s"}', `a purchase: ${o.ok}`);
+  assert(o.cancel === 'cancel' && o.pending === 'pending' && o.err === 'error', `statuses: ${JSON.stringify(o)}`);
+  assert(o.got === 'sugar_l:old-1 sugar_m:late-2', `past and later purchases reach onPurchase: ${o.got}`);
+  assert(o.credit === 'true,false,true', `credited once: ${o.credit}`);
+  assert(
+    /^configure:goog_test products:NON_SUBSCRIPTION buy:sugar_s/.test(o.calls) && (o.calls.match(/configure/g) || []).length === 1,
+    `calls: ${o.calls}`,
+  );
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('native: a wrapper that brings its own bridge keeps it; the web and Steam get none', async () => {
+  for (const [tag, init, want] of [
+    ['own bridge', PLUGADS + 'window.KUS_NATIVE = { ad: () => Promise.resolve("reward"), mine: true };', 'mine'],
+    ['web', PLUGADS.replace('isNativePlatform: () => true', 'isNativePlatform: () => false'), 'none'],
+    ['steam', STEAMFAKE, 'none'],
+  ]) {
+    const g = await open({ init, play: false, returning: true });
+    const got = await g.page.evaluate(() => (window.KUS_NATIVE ? (window.KUS_NATIVE.mine ? 'mine' : 'built') : 'none'));
+    assert(got === want, `${tag}: ${got}`);
+    assert(g.errors.length === 0, `${tag}: ${g.errors.join(' | ')}`);
+    await g.close();
+  }
+});
+
 test('shop: only the app with a bridge has the shop button; web, steam and an app without a bridge do not', async () => {
   for (const [tag, fake, want] of [
     ['web', '', false],
@@ -5256,9 +5395,9 @@ test('ads: a watched ad pays AD_SUGAR and spends one of three a day', async () =
     document.getElementById('adBtn').click(); await sleep(60);
     out.calls = __nat.calls.filter((c) => c === 'ad').length;
     return out; })()`);
-  assert(o.paid === 300 && o.ls === 300 && o.left === 2 && o.n === 1, `the first ad: ${JSON.stringify(o)}`);
+  assert(o.paid === 800 && o.ls === 800 && o.left === 2 && o.n === 1, `the first ad: ${JSON.stringify(o)}`);
   assert(o.msg === o.want, `the message: ${JSON.stringify(o)}`);
-  assert(o.left3 === 0 && o.off && o.total === 900 && o.calls === 3, `three a day: ${JSON.stringify(o)}`);
+  assert(o.left3 === 0 && o.off && o.total === 2400 && o.calls === 3, `three a day: ${JSON.stringify(o)}`);
   await g.page.reload();
   await g.page.waitForTimeout(400);
   const later = await g.page.evaluate(() => {
@@ -5324,7 +5463,7 @@ test('ads: closing the shop during an ad still pays and tells in the bank row', 
     k.closeShop();
     await sleep(200);
     return { paid: k.sugar - bank0, left: k.adsLeft(), shop: k.shopOpen(), bank: document.getElementById('bank').textContent, want: k.t('ad.got', k.AD_SUGAR) }; })()`);
-  assert(o.paid === 300 && o.left === 2 && !o.shop && o.bank === o.want, JSON.stringify(o));
+  assert(o.paid === 800 && o.left === 2 && !o.shop && o.bank === o.want, JSON.stringify(o));
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
 });
@@ -5433,9 +5572,9 @@ test('packs: prices come from the store; no prices means «недоступен�
   assert(o.offMsg && o.retry && o.none === 0, `no prices: ${JSON.stringify(o)}`);
   assert(o.texts.length === 3, `the packs: ${JSON.stringify(o)}`);
   for (const [i, [n, p]] of [
-    ['5', '1,99 €'],
-    ['15', '4,99 €'],
-    ['40', '9,99 €'],
+    ['14', '1,99 €'],
+    ['42', '4,99 €'],
+    ['112', '9,99 €'],
   ].entries())
     assert(new RegExp('^\\S+ ' + n + '\\s?000').test(o.texts[i]) && o.texts[i].includes(p), `pack ${i}: ${o.texts[i]}`);
   assert(o.hung, `a store that never answers: ${JSON.stringify(o)}`);
@@ -5450,7 +5589,7 @@ test('packs: ok pays once; cancel pays nothing; error says money was not taken; 
     k.openShop(); await sleep(60);
     let bank = k.sugar;
     btn('sugar_m').click(); await sleep(60);
-    out.ok = { paid: k.sugar - bank, tx: JSON.parse(localStorage.getItem('kus.tx') || '[]'), msg: msg() === k.t('pack.got', 15000) };
+    out.ok = { paid: k.sugar - bank, tx: JSON.parse(localStorage.getItem('kus.tx') || '[]'), want: k.PACKS[1].sugar, msg: msg() === k.t('pack.got', k.PACKS[1].sugar) };
     for (const st of ['cancel', 'error', 'pending']) {
       bank = k.sugar;
       __nat.buy = { status: st };
@@ -5464,7 +5603,7 @@ test('packs: ok pays once; cancel pays nothing; error says money was not taken; 
     await sleep(250);
     out.busyAfter = !btn('sugar_m').disabled;
     return out; })()`);
-  assert(o.ok.paid === 15000 && o.ok.tx.includes('t1') && o.ok.msg, `ok: ${JSON.stringify(o.ok)}`);
+  assert(o.ok.paid === o.ok.want && o.ok.tx.includes('t1') && o.ok.msg, `ok: ${JSON.stringify(o.ok)}`);
   assert(o.cancel.paid === 0 && o.cancel.on, `cancel: ${JSON.stringify(o.cancel)}`);
   assert(o.error.paid === 0 && o.error.msg === o.wantErr && o.error.on, `error: ${JSON.stringify(o.error)}`);
   assert(o.pending.paid === 0 && o.pending.msg === o.wantWait, `pending: ${JSON.stringify(o.pending)}`);
@@ -5485,7 +5624,7 @@ test('packs: the same transaction from buy and from onPurchase pays once, also a
     out.again = k.sugar - bank0;
     k.closeShop();
     return out; })()`);
-  assert(a.first === 5000 && a.again === 5000, `before the reload: ${JSON.stringify(a)}`);
+  assert(a.first === 14000 && a.again === 14000, `before the reload: ${JSON.stringify(a)}`);
   await g.page.reload();
   await g.page.waitForTimeout(400);
   const b = await g.page.evaluate(`(async () => { ${SLEEP}
@@ -5494,7 +5633,7 @@ test('packs: the same transaction from buy and from onPurchase pays once, also a
     out.replay = k.sugar - bank0;
     __nat.cb({ id: 'sugar_l', tx: 't10' });
     out.late = k.sugar - bank0;
-    out.bank = document.getElementById('bank').textContent === k.t('pack.late', 40000);
+    out.bank = document.getElementById('bank').textContent === k.t('pack.late', 112000);
     __nat.cb({ id: 'nope', tx: 't11' });
     out.unknown = k.sugar - bank0; out.t11 = JSON.parse(localStorage.getItem('kus.tx')).includes('t11');
     __nat.buy = { status: 'ok' };
@@ -5504,9 +5643,9 @@ test('packs: the same transaction from buy and from onPurchase pays once, also a
     out.ls = +localStorage.getItem('kus.sugar') - bank0;
     return out; })()`);
   assert(b.replay === 0, `a replayed transaction paid again: ${JSON.stringify(b)}`);
-  assert(b.late === 40000 && b.bank, `a late purchase in the menu: ${JSON.stringify(b)}`);
-  assert(b.unknown === 40000 && !b.t11, `an unknown pack: ${JSON.stringify(b)}`);
-  assert(b.noTx === 45000 && b.ls === 45000, `ok without a transaction id: ${JSON.stringify(b)}`);
+  assert(b.late === 112000 && b.bank, `a late purchase in the menu: ${JSON.stringify(b)}`);
+  assert(b.unknown === 112000 && !b.t11, `an unknown pack: ${JSON.stringify(b)}`);
+  assert(b.noTx === 126000 && b.ls === 126000, `ok without a transaction id: ${JSON.stringify(b)}`);
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
 });
@@ -5520,9 +5659,9 @@ test('packs: a late purchase during a run pays at once and tells in the menu aft
     __nat.cb({ id: 'sugar_s', tx: 'r1' });
     const now = +localStorage.getItem('kus.sugar') - bank0;
     k.toMenu();
-    return { now, bank: document.getElementById('bank').textContent, want: k.t('pack.late', 5000) };
+    return { now, bank: document.getElementById('bank').textContent, want: k.t('pack.late', 14000) };
   });
-  assert(o.now === 5000 && o.bank === o.want, JSON.stringify(o));
+  assert(o.now === 14000 && o.bank === o.want, JSON.stringify(o));
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
 });
@@ -5539,7 +5678,388 @@ test('packs: a buy with no answer unlocks the buttons after buyWait and still pa
     await sleep(250);
     out.paid = k.sugar - bank0;
     return out; })()`);
-  assert(o.on && o.slow && o.early === 0 && o.paid === 5000, JSON.stringify(o));
+  assert(o.on && o.slow && o.early === 0 && o.paid === 14000, JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('store: a window losing focus pauses the run; F11 and Alt+Enter toggle full screen and never start a run', async () => {
+  const g = await open();
+  await g.page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await g.page.waitForTimeout(100);
+  const paused = await g.page.evaluate(() => !document.getElementById('pause').classList.contains('hidden'));
+  assert(paused, 'a blurred window must open the pause');
+  await g.close();
+  const m = await open({ play: false, returning: true });
+  const full = () =>
+    m.page.evaluate(() => ({
+      el: !!document.fullscreenElement,
+      pressed: document.querySelector('#fullSeg [aria-pressed="true"]').dataset.v,
+      state: window.__kus.state,
+    }));
+  await m.page.keyboard.press('Alt+Enter');
+  await m.page.waitForTimeout(400);
+  const on = await full();
+  assert(on.el && on.pressed === '1' && on.state !== 'play', `Alt+Enter must go full screen and not start a run: ${JSON.stringify(on)}`);
+  await m.page.keyboard.press('F11');
+  await m.page.waitForTimeout(400);
+  const off = await full();
+  assert(!off.el && off.pressed === '0', `F11 must leave full screen: ${JSON.stringify(off)}`);
+  await m.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await m.page.waitForTimeout(300);
+  await m.page.click('#fullSeg [data-v="1"]');
+  await m.page.waitForTimeout(400);
+  const row = await full();
+  assert(row.el && row.pressed === '1', `«Весь экран» must go full screen: ${JSON.stringify(row)}`);
+  assert(m.errors.length === 0, m.errors.join(' | '));
+  await m.close();
+  const ph = await open({ width: 390, height: 844, touch: true, play: false, returning: true });
+  const shown = await ph.page.evaluate(() => [...document.querySelectorAll('.fsr')].filter((e) => e.offsetParent !== null).length);
+  assert(shown === 0, `the full-screen row must not show on a phone (${shown} visible)`);
+  await ph.close();
+});
+
+test('store: «Сбросить прогресс» asks first, then wipes the progress and keeps the language and settings', async () => {
+  const g = await open({ play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => {
+    const put = (k, v) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    put('kus.best', '300');
+    put('kus.sugar', '500');
+    put('kus.own', { hat: ['crown'] });
+    put('kus.hat', 'crown');
+    put('kus.album', { c: { Мусс: 1 }, r: [] });
+    put('kus.lang', 'ru');
+    put('kus.set', { lefty: false, bs: 1, gfx: 'low', fps: true, hv: 2 });
+    put('kus.name', 'Сеня');
+    put('kus.tx', ['t1']);
+    put('other.key', 'x');
+  });
+  await g.page.reload();
+  await g.page.waitForTimeout(600);
+  await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+  await g.page.waitForTimeout(400);
+  await g.page.click('#resetBtn');
+  const asked = await g.page.evaluate(() => ({
+    text: document.getElementById('resetBtn').textContent,
+    note: !document.getElementById('rstNote').classList.contains('hidden'),
+    sugar: localStorage.getItem('kus.sugar'),
+  }));
+  assert(
+    asked.text === 'Нажми ещё раз, чтобы удалить' && asked.note && asked.sugar === '500',
+    `the first press must only ask: ${JSON.stringify(asked)}`,
+  );
+  await g.page.evaluate(() => document.getElementById('resetBtn').click()); // the same double click: ignored
+  await g.page.waitForTimeout(100);
+  assert((await g.page.evaluate(() => localStorage.getItem('kus.wipe'))) === null, 'a press within 0.4 s must not reset');
+  await g.page.waitForTimeout(400);
+  await Promise.all([g.page.waitForEvent('load'), g.page.click('#resetBtn')]);
+  await g.page.waitForTimeout(600);
+  const after = await g.page.evaluate(() => {
+    const o = {};
+    for (const k of [
+      'kus.best',
+      'kus.sugar',
+      'kus.own',
+      'kus.hat',
+      'kus.album',
+      'kus.wipe',
+      'kus.lang',
+      'kus.set',
+      'kus.name',
+      'kus.tx',
+      'other.key',
+    ])
+      o[k] = localStorage.getItem(k);
+    o.first = document.body.classList.contains('first');
+    return o;
+  });
+  for (const k of ['kus.best', 'kus.sugar', 'kus.hat', 'kus.album', 'kus.wipe'])
+    assert(after[k] === null, `${k} must be wiped: ${JSON.stringify(after)}`);
+  assert(!/crown/.test(after['kus.own'] || ''), `bought items must be wiped (boot writes an empty wardrobe): ${after['kus.own']}`);
+  for (const k of ['kus.lang', 'kus.set', 'kus.name', 'kus.tx', 'other.key']) assert(after[k] !== null, `${k} must stay: ${JSON.stringify(after)}`);
+  assert(after.first, 'after a reset the game starts as on the first visit');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('store: «Об игре» in the settings shows the fonts’ OFL texts in both languages', async () => {
+  for (const locale of ['ru-RU', 'en-US']) {
+    const g = await open({ play: false, returning: true, locale });
+    await g.page.evaluate(() => document.querySelector('#secSet .sh').click());
+    await g.page.waitForTimeout(300);
+    await g.page.click('#licBtn');
+    const o = await g.page.evaluate(() => ({
+      text: document.getElementById('licText').textContent,
+      shown: document.getElementById('licText').offsetParent !== null,
+      exp: document.getElementById('licBtn').getAttribute('aria-expanded'),
+    }));
+    assert(o.shown && o.exp === 'true', `the licence box must open (${locale})`);
+    assert(
+      /SIL OPEN FONT LICENSE Version 1\.1/.test(o.text) && /Nunito/.test(o.text) && /Rubik Bubbles/.test(o.text),
+      `the OFL text with both fonts (${locale})`,
+    );
+    assert(!/GENERATED/.test(o.text), 'the build note is not part of the licence text');
+    assert(g.errors.length === 0, g.errors.join(' | '));
+    await g.close();
+  }
+});
+
+test('sound: an interrupted context (iOS) resumes on the next tap and on return to the app; a suspended one waits for a tap', async () => {
+  const g = await open({ play: false, returning: true });
+  const o = await g.page.evaluate(() => {
+    const S = window.__kus.Sfx;
+    S.init();
+    const real = S.ac,
+      fake = {
+        state: 'interrupted',
+        n: 0,
+        resume() {
+          this.n++;
+          return Promise.resolve();
+        },
+      };
+    S.ac = fake;
+    S.init();
+    const tap = fake.n;
+    document.dispatchEvent(new Event('visibilitychange'));
+    const back = fake.n;
+    fake.state = 'suspended';
+    document.dispatchEvent(new Event('visibilitychange'));
+    const susp = fake.n;
+    S.ac = real;
+    return { tap, back, susp };
+  });
+  assert(o.tap === 1 && o.back === 2 && o.susp === 2, JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+// a phone app with the Preferences, App and Share plugins. Preferences live in sessionStorage, so they outlast a
+// cleared localStorage and a reload; __plug.back is the backButton listener the game gave App
+const PLUGFAKE = `window.__plug = { exit: 0, back: null, shared: [] };
+window.Capacitor = { isNativePlatform: () => true, Plugins: {
+  Preferences: {
+    get: (o) => Promise.resolve({ value: sessionStorage.getItem('pref.' + o.key) }),
+    set: (o) => (sessionStorage.setItem('pref.' + o.key, o.value), Promise.resolve()),
+  },
+  App: { addListener: (ev, cb) => { if (ev === 'backButton') __plug.back = cb; return Promise.resolve({ remove() {} }); }, exitApp: () => { __plug.exit++; } },
+  Share: { share: (d) => (__plug.shared.push(d), Promise.resolve({})) },
+} };`;
+// Chrome can drop a file:// page's localStorage writes across a reload (about one reload in ten here): tests that reload
+// serve the page from an https address instead, as Pages and the app do
+const RELOADABLE = 'https://kus.test';
+const copyOf = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem('pref.kus.save') || 'null'));
+
+test('saves: in the app every kus.* change reaches the Preferences copy, and a cleared localStorage comes back from it', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => {
+    window.__kus.save.set('kus.sugar', '1234');
+    window.__kus.save.set('other.key', 'x');
+  });
+  await g.page.waitForTimeout(800);
+  const c1 = await copyOf(g.page);
+  assert(c1 && c1['kus.sugar'] === '1234' && c1['kus.live'] === '1' && !('other.key' in c1), `the copy: ${JSON.stringify(c1)}`);
+  await g.page.evaluate(() => window.__kus.save.del('kus.best'));
+  await g.page.waitForTimeout(800);
+  const c2 = await copyOf(g.page);
+  assert(!('kus.best' in c2) && c2['kus.sugar'] === '1234', `a removed key leaves the copy: ${JSON.stringify(c2)}`);
+  await g.page.evaluate(() => localStorage.clear()); // what the system does when space runs low
+  await g.page.reload();
+  await g.page.waitForTimeout(1500);
+  const o = await g.page.evaluate(() => ({
+    ls: localStorage.getItem('kus.sugar'),
+    live: localStorage.getItem('kus.live'),
+    sugar: window.__kus.sugar,
+  }));
+  assert(o.ls === '1234' && o.live === '1' && o.sugar === 1234, `after the wipe: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: «Сбросить прогресс» in the app empties the copy too, so the progress does not come back', async () => {
+  const g = await open({ init: PLUGFAKE, play: false, returning: true, origin: RELOADABLE });
+  await g.page.evaluate(() => window.__kus.save.set('kus.sugar', '500'));
+  await g.page.waitForTimeout(800);
+  assert((await copyOf(g.page))['kus.sugar'] === '500', 'the copy has the sugar');
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(500);
+  await g.page.evaluate(() => document.getElementById('resetBtn').click());
+  await g.page.waitForTimeout(1500);
+  const c = await copyOf(g.page),
+    o = await g.page.evaluate(() => ({ ls: localStorage.getItem('kus.sugar'), live: localStorage.getItem('kus.live'), sugar: window.__kus.sugar }));
+  assert(c && !('kus.sugar' in c) && c['kus.live'] === '1', `the copy after the reset: ${JSON.stringify(c)}`);
+  assert(o.ls === null && o.live === '1' && o.sugar === 0, `the storage after the reset: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('saves: the web keeps no copy and no kus.live, even with a Capacitor object around', async () => {
+  const g = await open({ init: PLUGFAKE.replace('isNativePlatform: () => true', 'isNativePlatform: () => false'), play: false, returning: true });
+  await g.page.evaluate(() => window.__kus.save.set('kus.sugar', '77'));
+  await g.page.waitForTimeout(800);
+  const o = await g.page.evaluate(() => ({
+    copy: sessionStorage.getItem('pref.kus.save'),
+    live: localStorage.getItem('kus.live'),
+    back: !!__plug.back,
+    P: window.__kus.PLATFORM,
+  }));
+  assert(o.P === 'web' && o.copy === null && o.live === null && !o.back, `web: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: Android «Назад» pauses and resumes a run, answers «Продолжить» with «Нет», leaves the end card, closes a window, and the menu exits', async () => {
+  const g = await open({ init: PLUGFAKE });
+  const o = await g.page.evaluate(`(() => { ${QUIET} ${DIE}
+    k.pause(false);
+    const out = { has: typeof __plug.back === 'function' };
+    __plug.back(); out.paused = shown('pause');
+    __plug.back(); out.resumed = !shown('pause') && k.state === 'play';
+    dieNow(); out.cont = until('cont');
+    __plug.back(); out.over = until('over'); out.contGone = !shown('cont');
+    __plug.back(); out.menu = k.state === 'menu' && shown('menu') && !shown('over');
+    k.openAlbum(); __plug.back(); out.album = !shown('album') && __plug.exit === 0;
+    __plug.back(); out.exit = __plug.exit;
+    return out; })()`);
+  assert(o.has && o.paused && o.resumed, `in the run: ${JSON.stringify(o)}`);
+  assert(o.cont && o.over && o.contGone && o.menu, `after the death: ${JSON.stringify(o)}`);
+  assert(o.album && o.exit === 1, `in the menu: ${JSON.stringify(o)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('app: without navigator.share (Android WebView) the Share plugin opens the share sheet; the web gets no stand-in', async () => {
+  const noShare = 'delete Navigator.prototype.share;';
+  const g = await open({ init: noShare + PLUGFAKE, play: false });
+  const o = await g.page.evaluate(async () => {
+    await navigator.share({ title: 'T', text: 'x', url: 'https://u/' });
+    return __plug.shared;
+  });
+  assert(o.length === 1 && o[0].text === 'x' && o[0].url === 'https://u/' && o[0].title === 'T', `shared: ${JSON.stringify(o)}`);
+  await g.close();
+  const w = await open({ init: noShare, play: false });
+  assert((await w.page.evaluate(() => typeof navigator.share)) === 'undefined', 'the web got a navigator.share');
+  await w.close();
+});
+
+// ---------- polish: focus, frame rate, keys, haptics, cached drawing ----------
+test('polish: a window that loses focus pauses a run; the menu stays as it is', async () => {
+  const g = await open();
+  const run = await g.page.evaluate(async () => {
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 60));
+    return !document.getElementById('pause').classList.contains('hidden');
+  });
+  assert(run, 'a blur in a run must open the pause');
+  await g.close();
+  const m = await open({ play: false });
+  const menu = await m.page.evaluate(async () => {
+    window.dispatchEvent(new Event('blur'));
+    await new Promise((r) => setTimeout(r, 60));
+    return document.getElementById('pause').classList.contains('hidden') && window.__kus.state !== 'play';
+  });
+  assert(menu, 'a blur in the menu must not open the pause');
+  assert(g.errors.length + m.errors.length === 0, g.errors.concat(m.errors).join(' | '));
+  await m.close();
+});
+
+// a 120 Hz display: requestAnimationFrame every 8.3 ms; __drawn counts the frames the canvas was drawn in
+const RAF120 = `(() => { const q = []; window.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
+  setInterval(() => { const n = performance.now(), l = q.splice(0); for (const cb of l) cb(n); }, 1000 / 120); })();
+  window.__drawn = 0; (() => { let mark = -1, fid = 0; const P = CanvasRenderingContext2D.prototype;
+  for (const m of ['fillRect', 'drawImage', 'fill']) { const o = P[m]; P[m] = function () { if (mark !== fid) { mark = fid; window.__drawn++; } return o.apply(this, arguments); }; }
+  const tick = () => { fid++; setTimeout(tick, 2); }; tick(); })();`;
+test('polish: a pause redraws about 15 times a second; «60 fps at most» halves a 120 Hz display and is remembered', async () => {
+  const g = await open({ init: RAF120, returning: true });
+  const rate = () =>
+    g.page.evaluate(async () => {
+      const d0 = window.__drawn;
+      await new Promise((r) => setTimeout(r, 1500));
+      return (window.__drawn - d0) / 1.5;
+    });
+  await g.page.evaluate(() => (window.__kus.CHEAT.god = true));
+  const free = await rate();
+  await g.page.keyboard.press('Escape');
+  await g.page.waitForTimeout(100);
+  const paused = await rate();
+  await g.page.click('#capSeg [data-v="1"]');
+  const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('kus.set')).cap === true);
+  await g.page.click('#pauseX');
+  await g.page.waitForTimeout(100);
+  const capped = await rate();
+  const o = { free, paused, capped, saved };
+  assert(free > 90, 'a free run draws every tick of a 120 Hz display: ' + JSON.stringify(o));
+  assert(paused > 8 && paused < 22, 'a pause draws about 15 times a second: ' + JSON.stringify(o));
+  assert(capped > 45 && capped < 75, 'the cap draws about 60 times a second: ' + JSON.stringify(o));
+  assert(saved, 'the cap must be saved');
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('polish: E puts out the tongue; WASD and the arrows steer eight ways and stop; a mouse move hands back', async () => {
+  const g = await open();
+  await g.page.evaluate(`(() => { ${QUIET} k.input.dodge = false; })()`);
+  await g.page.keyboard.press('KeyE');
+  const tongue = await g.page.evaluate(() => window.__kus.input.dodge);
+  assert(tongue === true, 'E must fire the tongue');
+  const go = async (keys) => {
+    for (const key of keys) await g.page.keyboard.down(key);
+    const d = await g.page.evaluate(
+      `(() => { const k = window.__kus, P = k.player, x = P.x, y = P.y; k.step(60); return { dx: P.x - x, dy: P.y - y }; })()`,
+    );
+    for (const key of keys) await g.page.keyboard.up(key);
+    return d;
+  };
+  const right = await go(['KeyD']),
+    upLeft = await go(['ArrowUp', 'ArrowLeft']);
+  await g.page.evaluate(() => window.__kus.step(40)); // the candy coasts to a stop
+  const still = await go([]);
+  await g.page.mouse.move(100, 100);
+  await g.page.mouse.move(110, 110);
+  const kbOff = await g.page.evaluate(`(() => { const k = window.__kus, P = k.player, x = P.x; k.step(30); return P.x < x; })()`);
+  const o = { right, upLeft, still, kbOff };
+  assert(right.dx > 60 && Math.abs(right.dy) < right.dx * 0.25, 'D swims right: ' + JSON.stringify(o));
+  assert(upLeft.dx < -40 && upLeft.dy < -40, 'up and left swim up-left: ' + JSON.stringify(o));
+  assert(Math.hypot(still.dx, still.dy) < 15, 'no key held stops the candy: ' + JSON.stringify(o));
+  assert(kbOff, 'a mouse move hands control back to the mouse: ' + JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('polish: a bite rumbles the pad in pad mode; the app hands haptics to its bridge', async () => {
+  const PADR = `window.__rumble = 0; window.__pad = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    const __va = { playEffect: (kind, o) => { if (kind === 'dual-rumble' && o.duration > 0) window.__rumble++; return Promise.resolve('complete'); } };
+    navigator.getGamepads = () => [{ id: 'fake', index: 0, mapping: 'standard', connected: true, axes: __pad.axes, buttons: __pad.buttons, vibrationActuator: __va }];`;
+  const HAP = `window.Capacitor = { isNativePlatform: () => true }; window.__hap = [];
+    window.KUS_NATIVE = { ad: () => Promise.resolve('reward'), products: () => Promise.reject(new Error('x')), buy: () => Promise.resolve({ status: 'cancel' }), onPurchase: () => {}, haptic: (s) => window.__hap.push(s) };`;
+  const RUN = `const k = window.__kus; k.pause(true); k.CHEAT.god = true; k.player.ai = k.newAI(); for (let i = 0; i < 3600 && !(window.__rumble || (window.__hap && window.__hap.length)); i++) k.update(1 / 60);`;
+  const p = await open({ init: PADR });
+  await p.page.evaluate(() => window.__kus.setPad(true));
+  const rumble = await p.page.evaluate(`(() => { ${RUN} return window.__rumble; })()`);
+  assert(rumble > 0, 'pad mode must rumble on a bite');
+  await p.close();
+  const a = await open({ init: HAP });
+  const hap = await a.page.evaluate(`(() => { ${RUN} return window.__hap; })()`);
+  assert(hap.length > 0 && hap.every((s) => s === 'light' || s === 'heavy'), 'the app bridge gets light or heavy: ' + JSON.stringify(hap));
+  assert(p.errors.length + a.errors.length === 0, p.errors.concat(a.errors).join(' | '));
+  await a.close();
+});
+
+test('polish: the bite flash and the floating numbers are copied from cached pictures, not drawn anew each frame', async () => {
+  const g = await open();
+  const o = await g.page.evaluate(`(() => { ${QUIET}
+    const C = CanvasRenderingContext2D.prototype, n = { grad: 0, stroke: 0 }, og = C.createRadialGradient, os = C.strokeText;
+    C.createRadialGradient = function () { n.grad++; return og.apply(this, arguments); };
+    C.strokeText = function () { n.stroke++; return os.apply(this, arguments); };
+    const count = (f) => { f(); k.render(); n.grad = 0; n.stroke = 0; for (let i = 0; i < 10; i++) { f(); k.render(); } return { ...n }; };
+    const plain = count(() => k.flash(0)), flash = count(() => k.flash(0.3));
+    k.flash(0);
+    const add = () => { k.texts.length = 0; for (let i = 0; i < 8; i++) k.texts.push({ x: P.x + i * 30, y: P.y, s: '+' + i, color: '#ffd23f', size: 22, t: 0.2, T: 1 }); };
+    const texts = count(add);
+    k.texts.length = 0;
+    return { plain, flash, texts }; })()`);
+  assert(o.flash.grad === o.plain.grad, 'the flash must not build a gradient each frame: ' + JSON.stringify(o));
+  assert(o.texts.stroke === 0, 'floating numbers must not be stroked each frame: ' + JSON.stringify(o));
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
 });
@@ -5551,8 +6071,21 @@ for (const [name, fn] of tests) {
     await fn();
     console.log(`PASS  ${name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
   } catch (e) {
-    failed++;
-    console.log(`FAIL  ${name}\n      ${e.message}`);
+    // RETRY=1 (the CI check): a test that fails once is run again. A pass the second time is printed as FLAKY with the first
+    // failure, so the flake stays visible without turning every push red; about 1 run in 12 of a few bot tests is not seeded
+    let again = null;
+    if (process.env.RETRY === '1') {
+      try {
+        await fn();
+      } catch (e2) {
+        again = e2;
+      }
+    }
+    if (process.env.RETRY === '1' && !again) console.log(`FLAKY ${name}\n      first run: ${e.message}`);
+    else {
+      failed++;
+      console.log(`FAIL  ${name}\n      ${(again || e).message}`);
+    }
   }
 }
 await browser.close();

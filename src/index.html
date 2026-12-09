@@ -60,7 +60,7 @@ document.getElementById('nojs').style.display = 'none';
   <div id="score"><div id="mass">0</div><div class="lbl" data-t="hud.mass">масса</div><div id="sugar" aria-label="сахар 0"><span class="sock"><svg viewBox="0 0 24 24"><path d="M12 2.5 21 7.2 12 11.9 3 7.2Z" fill="#fffaf0" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><path d="M3 7.2 12 11.9V21.5L3 16.8Z" fill="#efe1c8" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><path d="M21 7.2 12 11.9V21.5L21 16.8Z" fill="#d6bd95" stroke="rgba(58,33,24,.28)" stroke-width=".7" stroke-linejoin="round"/><circle cx="9.5" cy="6.6" r=".9" fill="#fff"/><circle cx="14.2" cy="7.6" r=".7" fill="#fff"/><circle cx="6.5" cy="12" r=".6" fill="#fff"/></svg></span><span class="num"></span><span class="mult"></span></div><div id="timer"></div><div id="goal"></div><div id="stage" class="off"><span class="fill"></span><span class="t"></span><b></b></div><div id="cheatTag"></div><div id="fpsTag"></div><div id="fx"></div><div id="streakSum" role="status"></div><div id="feed" aria-live="polite"></div></div>
   <button id="pauseBtn" type="button" aria-label="Пауза" title="Пауза (Esc)" data-ta="pause" data-tt="pause.tip"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/></svg><i class="pg" aria-hidden="true">☰</i></button>
   <button id="dash" type="button" aria-label="Рывок с укусом" data-ta="a.dash" data-tc="dash.low"><span><b data-t="btn.kus">Кусь</b><small data-t="btn.space">пробел</small><i class="pg" aria-hidden="true">A</i></span></button>
-  <button id="dodge" type="button" aria-label="Язык-присоска" data-ta="a.tongue"><span><b data-t="btn.tongue">Язык</b><small>shift</small><i class="pg" aria-hidden="true">B</i></span></button>
+  <button id="dodge" type="button" aria-label="Язык-присоска" data-ta="a.tongue"><span><b data-t="btn.tongue">Язык</b><small>E</small><i class="pg" aria-hidden="true">B</i></span></button>
 </div>
 
 <div id="board"><div class="bt" data-t="board.t">Самые сладкие</div><ol id="lb"></ol></div>
@@ -98,12 +98,24 @@ document.getElementById('nojs').style.display = 'none';
       <section class="sec later" id="secSet"><button class="sh" type="button" aria-expanded="false" aria-controls="secSetB"><span class="sk" data-t="sec.set">Настройки</span><span class="sv" id="sumSet"></span></button><div class="sb" id="secSetB"><!-- the language row stays here, never on the pause card: switching reloads the page -->
     <div class="grp lng" data-t="set.lang">Язык</div>
     <div class="seg2 lng" id="langSeg"><button type="button" data-v="ru" lang="ru">Русский</button><button type="button" data-v="en" lang="en">English</button></div>
+    <div id="rstBox"><!-- menu only, after the shared settings (setHome puts them above it) -->
+    <button id="resetBtn" class="btn2" type="button" data-t="set.reset">Сбросить прогресс</button>
+    <p id="rstNote" class="rst hidden" data-t="set.resetNote">Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.</p>
+    </div>
+    <div class="grp" data-t="sec.about">Об игре</div>
+    <ul class="help about">
+      <li><span data-th="about.game"><b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT</span></li>
+      <li><span data-th="about.fonts"><b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1</span></li>
+      <li><span data-th="about.sfx"><b>Звуки</b> сделаны в earshot (MIT)</span></li>
+    </ul>
+    <button id="licBtn" class="btn2" type="button" aria-expanded="false" aria-controls="licText" data-t="about.lic">Тексты лицензий</button>
+    <pre id="licText" class="lic hidden" tabindex="0"></pre>
       </div></section>
       <section class="sec later" id="secHelp"><button class="sh" type="button" aria-expanded="false" aria-controls="secHelpB"><span class="sk" data-t="sec.help">Как играть</span><span class="sv" data-t="help.sub">управление и советы</span></button><div class="sb" id="secHelpB">
     <ul class="help">
       <li class="kb"><span data-th="help.mouse"><b>Мышь</b>: куда смотрит пасть</span></li>
       <li class="kb"><span data-th="help.space"><b>Пробел, клик или «Кусь»</b>: рывок с укусом посильнее</span></li>
-      <li class="kb"><span data-th="help.shift"><b>Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти</span></li>
+      <li class="kb"><span data-th="help.shift"><b>E, Shift, правый клик или «Язык»</b>: язык-присоска, тянет добычу к пасти</span></li>
       <li class="tc"><span data-th="help.finger"><b>Води пальцем по экрану</b>: под ним появится джойстик</span></li>
       <li class="tc"><span data-th="help.kus"><b>«Кусь»</b>: рывок с укусом посильнее, можно держать</span></li>
       <li class="pd"><span data-th="help.pad1"><b>Левый стик</b>: плыть. <b>A</b> или <b>RT</b>: кусь, <b>B</b> или <b>LT</b>: язык</span></li>
@@ -198,6 +210,9 @@ document.getElementById('nojs').style.display = 'none';
     <div class="grp" data-t="set.gfx">Графика</div>
     <div class="seg3" id="gfxSeg"><button type="button" data-v="auto" data-t="set.auto">Авто</button><button type="button" data-v="low" data-t="set.low">Лёгкая</button><button type="button" data-v="high" data-t="set.high">Полная</button></div>
     <div class="seg2" id="fpsSeg" role="group" aria-label="Счётчик кадров" data-ta="set.fps"><button type="button" data-v="0" data-t="set.fps0">Без счётчика кадров</button><button type="button" data-v="1" data-t="set.fps1">Показывать FPS</button></div>
+    <div class="seg2" id="capSeg" role="group" aria-label="Частота кадров" data-ta="set.cap"><button type="button" data-v="0" data-t="set.cap0">Кадры без ограничения</button><button type="button" data-v="1" data-t="set.cap1">Не больше 60 кадров</button></div>
+    <div class="grp fsr" data-t="set.screen">Экран</div>
+    <div class="seg2 fsr" id="fullSeg"><button type="button" data-v="0" data-t="set.win">В окне</button><button type="button" data-v="1" data-t="set.full">Весь экран</button></div>
     </div>
     <button id="resume" class="btn" type="button" data-t="btn.resume">Продолжить</button>
     <button id="pAdmin" class="btn2" type="button" data-t="adm.title">Админ-панель</button>

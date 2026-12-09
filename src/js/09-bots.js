@@ -19,7 +19,7 @@ function newAI() {
 function botThink(b) {
   const ai = b.ai,
     myBite = biteOf(b.mass, false);
-  if (b.isPlayer && wrap && wrap.state === 'run' && Math.hypot(wrap.x - b.x, wrap.y - b.y) < 900) {
+  if (b.isPlayer && wrap && wrap.state === 'run' && hyp(wrap.x - b.x, wrap.y - b.y) < 900) {
     ai.mode = 'wrap'; // the autopilot runs after the wrapper (botSteer aims at it every frame); bots never see it
     return;
   }
@@ -29,7 +29,7 @@ function botThink(b) {
   } // the first run's snack neither hunts nor runs
   if (ai.passive) {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 300) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 300) {
       ai.wx = rand(500, WORLD - 500);
       ai.wy = rand(500, WORLD - 500);
     }
@@ -52,7 +52,7 @@ function botThink(b) {
     const dx = o.x - b.x,
       dy = o.y - b.y;
     if (dx > 1000 || dx < -1000 || dy > 1000 || dy < -1000) continue;
-    const cd = Math.hypot(dx, dy) || 1,
+    const cd = hyp(dx, dy) || 1,
       sd = cd - o.Rs - b.Rs;
     if (sd > 640) continue;
     const ux = dx / cd,
@@ -100,7 +100,7 @@ function botThink(b) {
     fd = foodD;
   const foodS = ff ? 1 / (Math.sqrt(Math.max(0, fd)) + 70) : 0;
   if (danger > 0.3) {
-    const l = Math.hypot(fx, fy) || 1;
+    const l = hyp(fx, fy) || 1;
     ai.mode = 'flee';
     ai.fx = fx / l;
     ai.fy = fy / l;
@@ -113,7 +113,7 @@ function botThink(b) {
     ai.food = ff;
   } else {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 250) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 250) {
       ai.wx = rand(300, WORLD - 300);
       ai.wy = rand(300, WORLD - 300);
     }
@@ -170,7 +170,7 @@ function botSteer(b, dt) {
       // a player holds full speed: aim a body length past it so the arrival slowdown never applies, and lunge when it is in reach
       const dx = wrap.x - b.x,
         dy = wrap.y - b.y,
-        d = Math.hypot(dx, dy) || 1;
+        d = hyp(dx, dy) || 1;
       b.tx = wrap.x + (dx / d) * 200;
       b.ty = wrap.y + (dy / d) * 200;
       if (d < b.Rs + 150 && b.dashCd <= 0 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.9) dash(b);
@@ -184,7 +184,7 @@ function botSteer(b, dt) {
     if (P && P.alive && !P.safe && state === 'play') {
       const dx = P.x - b.x,
         dy = P.y - b.y,
-        d = Math.hypot(dx, dy) || 1,
+        d = hyp(dx, dy) || 1,
         near = d - P.Rs - b.Rs < 700; // close by it only creeps and turns, so the player can work round to its back
       const s = ai.away ? -0.25 : 0.25; // turning away creeps a little away too
       b.tx = near || ai.away ? b.x + (dx / d) * b.Rs * s : P.x;
@@ -203,7 +203,7 @@ function botSteer(b, dt) {
       if (L.ai.mode === 'hunt' && L.ai.prey && L.ai.prey.alive) {
         ai.mode = 'hunt';
         ai.prey = L.ai.prey;
-      } else if (Math.hypot(L.x - b.x, L.y - b.y) > 230) {
+      } else if (hyp(L.x - b.x, L.y - b.y) > 230) {
         b.tx = L.x;
         b.ty = L.y;
         return;
@@ -258,7 +258,7 @@ function botSteer(b, dt) {
     b.ty = ty;
     const dx = tx - b.x,
       dy = ty - b.y,
-      d = Math.hypot(dx, dy);
+      d = hyp(dx, dy);
     if (sm) {
       const g = d - o.Rs - b.Rs;
       if (ai.feintT < -0.8 && g > 50 && g < 300 && Math.random() < dt * 0.8 * S.feint) {
@@ -303,7 +303,7 @@ function botSteer(b, dt) {
       // lick up a sweet bit a little too far away, and whatever lies on the way
       const dx = ai.food.x - b.x,
         dy = ai.food.y - b.y,
-        d = Math.hypot(dx, dy) - b.Rs;
+        d = hyp(dx, dy) - b.Rs;
       if (d > 90 && d < Math.min(170 + b.Rs * 1.3, 460) * 0.8 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.95) {
         fireTongue(b);
         botStat.lick++;
@@ -390,7 +390,7 @@ function botThinkSmart(b, S) {
     const dx = o.x - b.x,
       dy = o.y - b.y;
     if (dx > 1000 || dx < -1000 || dy > 1000 || dy < -1000) continue;
-    const cd = Math.hypot(dx, dy) || 1,
+    const cd = hyp(dx, dy) || 1,
       sd = cd - o.Rs - b.Rs;
     if (sd > 640) continue;
     const ux = dx / cd,
@@ -454,7 +454,7 @@ function botThinkSmart(b, S) {
     // after a bite on its back: away before it turns round
     const dx = b.x - ai.prey.x,
       dy = b.y - ai.prey.y,
-      l = Math.hypot(dx, dy) || 1;
+      l = hyp(dx, dy) || 1;
     fx += (dx / l) * 1.2;
     fy += (dy / l) * 1.2;
     danger = Math.max(danger, 0.6);
@@ -481,7 +481,7 @@ function botThinkSmart(b, S) {
     ai.food = ff;
   } else {
     ai.mode = 'wander';
-    if (Math.hypot(ai.wx - b.x, ai.wy - b.y) < 250) {
+    if (hyp(ai.wx - b.x, ai.wy - b.y) < 250) {
       ai.wx = rand(300, WORLD - 300);
       ai.wy = rand(300, WORLD - 300);
     }
@@ -491,10 +491,10 @@ function botThinkSmart(b, S) {
 function fleeDir(b, fx, fy, gx, gy) {
   // away from the threats, but toward its own kind, along a wall rather than into it, and out of corners
   const ai = b.ai,
-    l = Math.hypot(fx, fy) || 1,
+    l = hyp(fx, fy) || 1,
     ax = fx / l,
     ay = fy / l,
-    gl = Math.hypot(gx, gy),
+    gl = hyp(gx, gy),
     m = 260 + b.Rs;
   let best = -1e9,
     bx = ax,
@@ -554,7 +554,7 @@ function lunge(b, o, dt, rate) {
   if (b.dashCd > 0) return;
   const dx = o.x - b.x,
     dy = o.y - b.y,
-    d = Math.hypot(dx, dy);
+    d = hyp(dx, dy);
   if (d - o.Rs - b.Rs < 110 + b.Rs * 0.4 && Math.cos(angDiff(Math.atan2(dy, dx), b.face)) > 0.9 && Math.random() < dt * rate) dash(b);
 }
 function smartTongue(b, o, d, dx, dy, dt, S) {
@@ -599,7 +599,7 @@ function packTick() {
     for (const m of P.m)
       if (m.alive && m.ai.pack === P) {
         n++;
-        if (Math.hypot(m.x - T.x, m.y - T.y) - m.Rs - T.Rs < 240) near++;
+        if (hyp(m.x - T.x, m.y - T.y) - m.Rs - T.Rs < 240) near++;
       }
     if (!T.alive || T.safe || T.pShield > 0 || (T.isPlayer && (state !== 'play' || CHEAT.peace)) || n < 2 || time > P.end) {
       packEnd(i);
@@ -632,7 +632,7 @@ function packTick() {
   if (!best) return;
   packTmp.length = 0;
   for (const m of blobs) if (packable(m, best)) packTmp.push(m);
-  packTmp.sort((p, q) => Math.hypot(p.x - best.x, p.y - best.y) - Math.hypot(q.x - best.x, q.y - best.y));
+  packTmp.sort((p, q) => hyp(p.x - best.x, p.y - best.y) - hyp(q.x - best.x, q.y - best.y));
   const P = { tgt: best, m: packTmp.slice(0, S.pack), go: false, goAt: time + 3.5, end: time + 9 };
   P.m.forEach((m, k) => {
     m.ai.pack = P;
@@ -657,11 +657,11 @@ function findSpawn(clear, avoidPlayer) {
       y = rand(250, WORLD - 250);
     let ok = true;
     for (const o of blobs)
-      if (o.alive && Math.hypot(o.x - x, o.y - y) < o.Rs + clear) {
+      if (o.alive && hyp(o.x - x, o.y - y) < o.Rs + clear) {
         ok = false;
         break;
       }
-    if (ok && avoidPlayer && player && player.alive && Math.hypot(player.x - x, player.y - y) < 650 + player.Rs) ok = false;
+    if (ok && avoidPlayer && player && player.alive && hyp(player.x - x, player.y - y) < 650 + player.Rs) ok = false;
     if (ok) return [x, y];
   }
   return [rand(250, WORLD - 250), rand(250, WORLD - 250)];
@@ -673,7 +673,7 @@ function safeSpawn() {
     const x = rand(300, WORLD - 300),
       y = rand(300, WORLD - 300);
     let dmin = 1e9;
-    for (const o of blobs) if (o.alive && o.mass > START_MASS) dmin = Math.min(dmin, Math.hypot(o.x - x, o.y - y) - o.Rs * (o.mass > 120 ? 3 : 1));
+    for (const o of blobs) if (o.alive && o.mass > START_MASS) dmin = Math.min(dmin, hyp(o.x - x, o.y - y) - o.Rs * (o.mass > 120 ? 3 : 1));
     if (dmin > bestD) {
       bestD = dmin;
       bestXY = [x, y];

@@ -2467,12 +2467,8 @@ function start(saved) {
 }
 let rzT = 0;
 window.addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => resize(), 120); });
-window.claude?.hot?.snapshot?.(() => ({
-  coins: S.coins, lives: S.lives, wave: S.active ? S.wave - 1 : S.wave,
-  towers: S.towers.map(t => ({ type: t.type, c: t.c, r: t.r, lvl: t.lvl, spent: t.spent }))
-}));
 window.__hrum = { get S() { return S; }, tStat, PERF, spawn, get Q() { return QS[QI]; } };   // a window for the automated checks
-if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+start({});
 })();
 </script>
 </body>

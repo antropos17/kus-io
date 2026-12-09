@@ -103,9 +103,9 @@ npm run sfx     # re-embed the sound takes listed in tools/sfx.json (needs ffmpe
 
 `index.html` in the root is generated from `src/` and committed together with the sources, because GitHub Pages serves it. Edit `src/`, then run `npm run build`.
 
-`npm test` runs 42 tests through `playwright-core`: startup on PC and phone, the phone buttons staying inside the screen, the bite rules, the first-visit menu, sugar and the shop, the candy of the day and its challenge links, the stages and the trophy card, the streak, the runaway wrapper and the cream-pill HUD, the bots, settings, every sound effect, and three simulated minutes of the autopilot on ragged frames. The tests do not see the picture or hear the sound, and the game has not been tested automatically on a real iPhone.
+`npm test` runs the test suite (about 180 tests) through `playwright-core`: startup on PC and phone, the phone buttons staying inside the screen, the bite rules, the first-visit menu, sugar and the shop, the candy of the day and its challenge links, the stages and the trophy card, the streak, the runaway wrapper and the cream-pill HUD, the bots, settings, every sound effect, and three simulated minutes of the autopilot on ragged frames. The tests do not see the picture or hear the sound, and the game has not been tested automatically on a real iPhone.
 
-How the code is organised is described in [`CLAUDE.md`](CLAUDE.md).
+How the code is organised, and the rules it keeps, are in the [contributor notes](CLAUDE.md).
 
 ## Not there yet
 

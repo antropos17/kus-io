@@ -7,6 +7,7 @@ function applySet() {
   for (const b of $('sizeSeg').children) b.setAttribute('aria-pressed', String(+b.dataset.v === SET.bs));
   for (const b of $('gfxSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === SET.gfx));
   for (const b of $('fpsSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.fps));
+  for (const b of $('capSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === SET.cap));
   if (!SET.fps) $('fpsTag').textContent = '';
   if (SET.gfx === 'low') {
     lod = 2;
@@ -19,24 +20,20 @@ function applySet() {
     probe = null;
     resize();
   } // 'auto' leaves it to adapt()
-  try {
-    localStorage.setItem('kus.set', JSON.stringify(SET));
-  } catch (e) {}
+  save.set('kus.set', SET);
   renderSecs();
 }
 const setBox = $('setBox');
 function setHome(inMenu) {
   // one set of settings: in the menu's section while the menu is up, on the pause card during a run
-  if (inMenu) $('secSetB').appendChild(setBox);
+  if (inMenu) $('secSetB').insertBefore(setBox, $('rstBox'));
   else pauseEl.querySelector('.card').insertBefore(setBox, $('resume'));
 }
 for (const b of $('langSeg').children) b.setAttribute('aria-pressed', String(b.dataset.v === LANG));
 $('langSeg').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b || b.dataset.v === LANG) return;
-  try {
-    localStorage.setItem('kus.lang', b.dataset.v);
-  } catch (e) {}
+  save.set('kus.lang', b.dataset.v);
   location.reload();
 });
 function openPause() {
@@ -95,6 +92,12 @@ $('fpsSeg').addEventListener('click', (e) => {
   SET.fps = t.dataset.v === '1';
   applySet();
 });
+$('capSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  SET.cap = b.dataset.v === '1';
+  applySet();
+});
 $('diffSeg').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
@@ -113,13 +116,66 @@ document.addEventListener('visibilitychange', () => {
     openPause();
   }
 }); // switching apps must not get you eaten
+addEventListener('blur', () => openPause()); // nor Alt+Tab or the Steam overlay: a PC window keeps showing, so no visibilitychange
+// full screen on a PC (Steam, Steam Deck): the «Экран» row, F11 and Alt+Enter (14-input); phones and the app keep their own
+const fsOk = PLATFORM !== 'app' && !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+function setFull(on) {
+  try {
+    const p = on ? document.documentElement.requestFullscreen() : document.exitFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } catch (e) {}
+}
+function renderFull() {
+  for (const b of $('fullSeg').children) b.setAttribute('aria-pressed', String((b.dataset.v === '1') === !!document.fullscreenElement));
+}
+if (!fsOk) for (const e of document.querySelectorAll('.fsr')) e.classList.add('hidden');
+$('fullSeg').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b) setFull(b.dataset.v === '1');
+});
+document.addEventListener('fullscreenchange', renderFull);
+renderFull();
+// «Сбросить прогресс» in the menu's settings: the first press asks (for 5 s), a second one at least 0.4 s later
+// (not the same double click) marks the saves for the wipe in 00-save and reloads
+const rstBtn = $('resetBtn');
+let rstAt = 0,
+  rstTimer = 0;
+function rstDisarm() {
+  rstAt = 0;
+  clearTimeout(rstTimer);
+  rstBtn.textContent = t('set.reset');
+  rstBtn.classList.remove('armed');
+  $('rstNote').classList.add('hidden');
+}
+rstBtn.addEventListener('click', () => {
+  if (!rstAt) {
+    rstAt = performance.now();
+    rstBtn.textContent = t('set.reset2');
+    rstBtn.classList.add('armed');
+    $('rstNote').classList.remove('hidden');
+    rstTimer = setTimeout(rstDisarm, 5000);
+    return;
+  }
+  if (performance.now() - rstAt < 400) return;
+  save.set('kus.wipe', '1');
+  location.reload();
+});
+// «Об игре»: the licence texts are the ones embedded with the fonts (the first comment of the page's style)
+$('licBtn').addEventListener('click', () => {
+  const box = $('licText'),
+    show = box.classList.contains('hidden');
+  if (show && !box.textContent) {
+    const css = [...document.querySelectorAll('style')].map((s) => s.textContent).find((s) => s.indexOf('SIL OPEN FONT LICENSE') >= 0) || '',
+      m = css.match(/\/\*([\s\S]*?)\*\//);
+    box.textContent = m ? m[1].replace(/^[^\n]*\n/, '').trim() : '';
+  }
+  box.classList.toggle('hidden', !show);
+  $('licBtn').setAttribute('aria-expanded', String(show));
+});
 // the address a shared link opens: the public site from an app (Android serves the page from https://localhost),
-// this page's own address on the web unless it is opened from disk or inside a preview
+// this page's own address on the web unless it is opened from disk
 function shareBase() {
-  const base =
-    PLATFORM === 'web' && /^https?:$/.test(location.protocol) && !/claude|anthropic/i.test(location.hostname)
-      ? location.origin + location.pathname
-      : PUBLIC_URL;
+  const base = PLATFORM === 'web' && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_URL;
   // in English the link opens en/: chats show its English preview (BITE.io), and it brings the friend here with ?lang=en
   return LANG === 'en' ? base.replace(/index\.html$/, '').replace(/\/?$/, '/') + 'en/' : base;
 }

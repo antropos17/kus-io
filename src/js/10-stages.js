@@ -29,10 +29,10 @@ const BOSS = {
 };
 let stg = null; // { lap, i: next event, cur: the event under way, t0: segment start, endT: when the last event ended, winT, wonMass }
 let clearRec = { best: 0, wins: 0 }; // kus.clear: the fastest first-shift clear in seconds and the number of clears
-try {
-  const v = JSON.parse(localStorage.getItem('kus.clear') || 'null');
+{
+  const v = save.json('kus.clear');
   if (v && v.wins > 0) clearRec = { best: +v.best || 0, wins: v.wins | 0 };
-} catch (e) {}
+}
 const stagesOn = () => mode === 'free' && (runActive || state === 'won'); // the ordinary cake and packs stay off the free run's field
 const mmss = (s) => ((s = Math.round(s)), `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
@@ -292,9 +292,7 @@ function stageWin() {
     run.won.rec = !clearRec.best || secs < clearRec.best;
     if (run.won.rec) clearRec.best = Math.round(secs * 10) / 10;
     clearRec.wins++;
-    try {
-      localStorage.setItem('kus.clear', JSON.stringify(clearRec));
-    } catch (e) {}
+    save.set('kus.clear', clearRec);
   }
   runEnd();
   state = 'won';

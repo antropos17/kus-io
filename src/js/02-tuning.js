@@ -68,9 +68,9 @@ const SKINS = [
   ['foil', t('skin.foil')],
   ['aurora', t('skin.aurora')],
 ];
-const AD_SUGAR = 300, // sugar for one rewarded ad in the app's shop, a first guess like MIS_SUGAR
+const AD_SUGAR = 800, // sugar for one rewarded ad in the app's shop: about 1.5 min of play at the measured ~520 a minute (docs/sugar.md)
   AD_DAY = 3; // rewarded ads a day, by the local date
-const MIS_SUGAR = 300; // a mission's payout in the first circle; each later circle adds 60% of it
+const MIS_SUGAR = 300; // a mission's payout in the first circle; each later circle adds 60% of it (measured with PRICE_K, docs/sugar.md)
 const MIS_CAP = { time: 150, combo: 8, mass: 1600 }; // targets that must stay reachable in one run
 const MIS_IDLE = 5; // runs in a row without headway after which a mission makes way
 const misReward = (m) => Math.round(MIS_SUGAR * (1 + 0.6 * (m.c | 0)));
@@ -99,20 +99,39 @@ function skinTile(id) {
   const g = c.getContext('2d'),
     lite = 'rgba(255,255,255,0.36)',
     dark = 'rgba(45,12,24,0.34)';
-  let span = 0.8, // how many body radii one tile covers; 3.2 = a single picture centred on the body
-    fx = null; // the living layer of the dearest patterns, moved by drawSkin
+  // what a painter may change: span, how many body radii one tile covers (3.2 = a single picture centred on the body),
+  // and fx, the living layer of the dearest patterns, moved by drawSkin
+  const art = { S, h, sc, lite, dark, span: 0.8, fx: null };
   g.scale(sc, sc);
   g.lineJoin = 'round';
-  if (id === 'stripes') {
+  if (SKIN_PAINT[id]) SKIN_PAINT[id](g, art);
+  const { span, fx } = art;
+  let pat = null;
+  try {
+    pat = ctx.createPattern(c, 'repeat');
+    if (!pat || !pat.setTransform || typeof DOMMatrix === 'undefined') pat = null;
+  } catch (e) {
+    pat = null;
+  }
+  if (fx && fx.c && pat) fx.pat = ctx.createPattern(fx.c, 'repeat');
+  return (skinArt[id] = { c, pat, span, fx });
+}
+// one painter per pattern: g is the tile's context in the 256 space; art carries the shared sizes and colours and takes
+// span and fx back
+const SKIN_PAINT = {
+  stripes(g, art) {
+    const { S, h, sc, lite } = art;
     // puffy candy-cane ribbons with a shine down the middle
-    span = 0.85;
+    art.span = 0.85;
     for (let k = -1; k <= 5; k++) {
       puff(g, band(k * h, S * 0.12), lite, 5, sc);
       shine(g, k * h, 0.35);
     }
-  } else if (id === 'dots') {
+  },
+  dots(g, art) {
+    const { S, sc } = art;
     // puffy sugar dots, big and small
-    span = 0.7;
+    art.span = 0.7;
     const p = new Path2D();
     for (const [x, y, r] of [
       [0.25, 0.25, 0.13],
@@ -124,9 +143,11 @@ function skinTile(id) {
       p.arc(x * S, y * S, r * S, 0, TAU);
     }
     puff(g, p, 'rgba(255,255,255,0.42)', 5, sc);
-  } else if (id === 'waffle') {
+  },
+  waffle(g, art) {
+    const { S, h, sc } = art;
     // raised ridges with a pale crest, the cells sinking darker towards their middle
-    span = 0.5;
+    art.span = 0.5;
     for (const [x, y] of [
       [0, 0],
       [S, 0],
@@ -152,9 +173,11 @@ function skinTile(id) {
     g.moveTo(0, h);
     g.lineTo(S, h);
     g.stroke();
-  } else if (id === 'hearts') {
+  },
+  hearts(g, art) {
+    const { S, sc } = art;
     // puffy sugar hearts with a shine on each lobe, and a bead between them
-    span = 0.9;
+    art.span = 0.9;
     for (const [x, y] of [
       [0.25 * S, 0.27 * S],
       [0.75 * S, 0.77 * S],
@@ -178,9 +201,11 @@ function skinTile(id) {
       puff(g, p, 'rgba(255,255,255,0.6)', 4, sc, 'rgba(45,12,24,0.3)');
       gloss(g, x, y - S * 0.008, S * 0.018, 0.7);
     }
-  } else if (id === 'stars') {
+  },
+  stars(g, art) {
+    const { S, sc } = art;
     // puffy stars with a round shine, little sparkles between them
-    span = 0.9;
+    art.span = 0.9;
     for (const [x, y] of [
       [0.25 * S, 0.25 * S],
       [0.75 * S, 0.75 * S],
@@ -197,9 +222,11 @@ function skinTile(id) {
     }
     glint(g, 0.75 * S, 0.22 * S, 9);
     glint(g, 0.22 * S, 0.76 * S, 7);
-  } else if (id === 'swirl') {
+  },
+  swirl(g, art) {
+    const { h, sc } = art;
     // a lollipop: six puffy arms turning out of a sugar bead
-    span = 3.2;
+    art.span = 3.2;
     const p = new Path2D();
     for (let a = 0; a < 6; a++) {
       const a0 = (a * TAU) / 6;
@@ -212,9 +239,11 @@ function skinTile(id) {
     const bead = new Path2D();
     bead.arc(h, h, 9, 0, TAU);
     puff(g, bead, 'rgba(255,255,255,0.6)', 3, sc);
-  } else if (id === 'tiger') {
+  },
+  tiger(g, art) {
+    const { h, sc } = art;
     // tapered stripes reaching in from both flanks, some of them forked, short marks across the crown and the chin
-    span = 3.2;
+    art.span = 3.2;
     const p = new Path2D();
     for (let i = -4; i <= 4; i++)
       for (const sd of [-1, 1]) {
@@ -250,9 +279,11 @@ function skinTile(id) {
         p.closePath();
       }
     puff(g, p, 'rgba(45,12,24,0.62)', 3, sc, 'rgba(45,12,24,0.25)', 'rgba(255,225,205,0.22)');
-  } else if (id === 'cow') {
+  },
+  cow(g, art) {
+    const { h, sc } = art;
     // soft-edged patches of uneven shape with a pale rim, and a few freckles
-    span = 3.2;
+    art.span = 3.2;
     const p = new Path2D(),
       q = new Path2D();
     for (const [x, y, rx, ry, a] of [
@@ -274,18 +305,22 @@ function skinTile(id) {
       q.arc(h + Math.cos(a) * r, h + Math.sin(a) * r, 1.6 + hash1(i * 2.1) * 1.4, 0, TAU);
     }
     puff(g, q, 'rgba(45,12,24,0.42)', 1.5, sc);
-  } else if (id === 'rainbow') {
+  },
+  rainbow(g, art) {
+    const { S, h, sc } = art;
     // puffy ribbons in four colours, each with a shine down the middle; the tile flows along them (drawSkin)
-    span = 1.6;
+    art.span = 1.6;
     const cols = ['rgba(255,80,110,.55)', 'rgba(255,190,60,.55)', 'rgba(120,220,90,.55)', 'rgba(90,180,255,.55)'];
     for (let k = -1; k <= 9; k++) {
       puff(g, band(k * h * 0.5, S * 0.085), cols[((k % 4) + 4) % 4], 4, sc, 'rgba(45,12,24,0.2)');
       shine(g, k * h * 0.5, 0.4);
     }
-    fx = { kind: 'flow', period: 6 };
-  } else if (id === 'bubbles') {
+    art.fx = { kind: 'flow', period: 6 };
+  },
+  bubbles(g, art) {
+    const { S, sc } = art;
     // sugar bubbles: a puffy ring round a faint film, with two shines facing each other
-    span = 0.9;
+    art.span = 0.9;
     for (const [x, y, r] of [
       [0.25, 0.25, 0.15],
       [0.75, 0.75, 0.15],
@@ -308,9 +343,11 @@ function skinTile(id) {
       gloss(g, cx - R * 0.45, cy - R * 0.45, R * 0.3, 0.6);
       gloss(g, cx + R * 0.45, cy + R * 0.45, R * 0.22, 0.4);
     }
-  } else if (id === 'zigzag') {
+  },
+  zigzag(g, art) {
+    const { S, sc } = art;
     // a piped ribbon running in zigzags, with a shine along it
-    span = 0.7;
+    art.span = 0.7;
     const w = S * 0.045;
     for (const y0 of [0.25, 0.75]) {
       const xs = [],
@@ -331,9 +368,11 @@ function skinTile(id) {
       for (let i = 0; i < xs.length; i++) i ? g.lineTo(xs[i], ys[i]) : g.moveTo(xs[i], ys[i]);
       g.stroke();
     }
-  } else if (id === 'galaxy') {
+  },
+  galaxy(g, art) {
+    const { S, h } = art;
     // a night wash with three nebulae, a dust lane and fine star dust; the bright stars turn and twinkle in the living layer
-    span = 3.2;
+    art.span = 3.2;
     const gg = g.createRadialGradient(h, h, 10, h, h, 92);
     gg.addColorStop(0, 'rgba(40,15,90,0.25)');
     gg.addColorStop(1, 'rgba(14,4,44,0.72)');
@@ -370,8 +409,8 @@ function skinTile(id) {
       g.arc(h + Math.cos(a) * r, h + Math.sin(a) * r, 0.35 + hash1(i * 9.7) * 0.7, 0, TAU);
       g.fill();
     }
-    fx = { kind: 'spin', speed: 0.12, pulse: 2.1 };
-    fx.c = skinLayer((f) => {
+    art.fx = { kind: 'spin', speed: 0.12, pulse: 2.1 };
+    art.fx.c = skinLayer((f) => {
       for (let i = 0; i < 18; i++) {
         const a = hash1(i * 7.9) * TAU,
           r = 10 + Math.sqrt(hash1(i * 1.3)) * 70,
@@ -387,9 +426,11 @@ function skinTile(id) {
       f.shadowBlur = 0;
       for (let i = 0; i < 3; i++) glint(f, h + (hash1(i * 6.1) - 0.5) * 110, h + (hash1(i * 3.9) - 0.5) * 110, 7 + i * 2);
     }, 2);
-  } else if (id === 'glaze') {
+  },
+  glaze(g, art) {
+    const { S, h, sc } = art;
     // thick icing poured over the back of the head, with drips and sprinkles
-    span = 3.2;
+    art.span = 3.2;
     const edge = (y) => h - 6 + 13 * Math.sin(y * 0.085) + 9 * Math.sin(y * 0.21 + 1),
       p = new Path2D();
     p.moveTo(0, 0);
@@ -421,7 +462,9 @@ function skinTile(id) {
       if (x > edge(y) - 12) continue;
       puff(g, rod(x, y, hash1(i * 1.9) * TAU, 14, 4.6), SPRINKLES_C[i % SPRINKLES_C.length], 1.2, sc, 'rgba(45,12,24,0.25)');
     }
-  } else if (id === 'checks') {
+  },
+  checks(g, art) {
+    const { S, h } = art;
     // gingham: see-through bands across and down, lighter where they cross, woven of fine threads
     g.fillStyle = 'rgba(255,255,255,0.27)';
     g.fillRect(0, 0, h, S);
@@ -439,10 +482,12 @@ function skinTile(id) {
       g.lineTo(S, x + 2);
       g.stroke();
     }
-    span = 0.7;
-  } else if (id === 'marble') {
+    art.span = 0.7;
+  },
+  marble(g, art) {
+    const { S, h } = art;
     // soft pale veins, each with a fine thread down the middle
-    span = 3.2;
+    art.span = 3.2;
     g.lineCap = 'round';
     for (let v = 0; v < 6; v++) {
       const y0 = 50 + v * 31 + hash1(v * 3.3) * 14,
@@ -462,9 +507,11 @@ function skinTile(id) {
     // polished: two soft shines
     gloss(g, h - 30, h - 34, 34, 0.28);
     gloss(g, h + 26, h + 30, 22, 0.2);
-  } else if (id === 'leopard') {
+  },
+  leopard(g, art) {
+    const { S, dark } = art;
     // rosettes: broken dark rings round a warm centre, a few loose spots between
-    span = 1.3;
+    art.span = 1.3;
     const ros = [
       [0.22, 0.24, 30],
       [0.72, 0.16, 26],
@@ -497,9 +544,11 @@ function skinTile(id) {
     puff(g, warm, 'rgba(255,190,90,0.3)', 3, 1, 'rgba(45,12,24,0.12)', 'rgba(255,230,180,0.3)');
     puff(g, ring, 'rgba(45,12,24,0.55)', 2.5, 1, 'rgba(45,12,24,0.2)', 'rgba(255,228,210,0.22)');
     puff(g, spots, 'rgba(45,12,24,0.55)', 2, 1, 'rgba(45,12,24,0.2)', 'rgba(255,228,210,0.22)');
-  } else if (id === 'mosaic') {
+  },
+  mosaic(g, art) {
+    const { S, dark } = art;
     // little glazed tiles in four shades set in dark grout
-    span = 1.5;
+    art.span = 1.5;
     const n = 4,
       q = S / n,
       cols = ['rgba(255,255,255,0.4)', 'rgba(255,214,110,0.4)', 'rgba(120,200,255,0.38)', 'rgba(255,120,170,0.36)', 'rgba(255,255,255,0.16)'];
@@ -523,9 +572,11 @@ function skinTile(id) {
         puff(g, p, cols[(i * 3 + j * 2 + ((hash1(i + j * 9) * 3) | 0)) % cols.length], 3, 1, 'rgba(45,12,24,0.3)');
         gloss(g, x + q * 0.5, y + q * 0.42, q * 0.22, 0.32);
       }
-  } else if (id === 'foil') {
+  },
+  foil(g, art) {
+    const { S, h } = art;
     // crumpled gold foil: a gold wash broken into facets that catch the light
-    span = 3.2;
+    art.span = 3.2;
     const n = 8,
       q = S / n,
       jit = (i, j, s) => (i % n && j % n ? (hash1(i * 7.3 + j * 1.9 + s) - 0.5) * q * 0.7 : 0),
@@ -564,8 +615,8 @@ function skinTile(id) {
         g.stroke();
       }
     for (let i = 0; i < 6; i++) glint(g, h + (hash1(i * 4.7) - 0.5) * 130, h + (hash1(i * 8.3) - 0.5) * 130, 5 + hash1(i * 2.9) * 6);
-    fx = { kind: 'sweep', period: 2.6 };
-    fx.c = skinLayer((f) => {
+    art.fx = { kind: 'sweep', period: 2.6 };
+    art.fx.c = skinLayer((f) => {
       const gr = f.createLinearGradient(S * 0.36, 0, S * 0.64, 0);
       gr.addColorStop(0, 'rgba(255,255,235,0)');
       gr.addColorStop(0.5, 'rgba(255,255,235,0.75)');
@@ -573,9 +624,11 @@ function skinTile(id) {
       f.fillStyle = gr;
       f.fillRect(0, 0, S, S);
     }, 1);
-  } else if (id === 'aurora') {
+  },
+  aurora(g, art) {
+    const { S, h } = art;
     // northern lights: curtains of green, teal and violet over a starry night; a second veil drifts and breathes (living layer)
-    span = 3.2;
+    art.span = 3.2;
     const curtains = (f, cols, y0, al) => {
       for (let k = 0; k < cols.length; k++)
         for (let x = 0; x < S; x += 2) {
@@ -599,19 +652,10 @@ function skinTile(id) {
     }
     curtains(g, ['90,255,170', '80,215,255', '200,120,255'], 105, 0.55);
     for (let i = 0; i < 3; i++) glint(g, h + (hash1(i * 5.3) - 0.5) * 120, h - 30 - hash1(i * 2.2) * 40, 5 + i * 1.5);
-    fx = { kind: 'drift' };
-    fx.c = skinLayer((f) => curtains(f, ['255,130,210', '120,255,220'], 120, 0.45), 2);
-  }
-  let pat = null;
-  try {
-    pat = ctx.createPattern(c, 'repeat');
-    if (!pat || !pat.setTransform || typeof DOMMatrix === 'undefined') pat = null;
-  } catch (e) {
-    pat = null;
-  }
-  if (fx && fx.c && pat) fx.pat = ctx.createPattern(fx.c, 'repeat');
-  return (skinArt[id] = { c, pat, span, fx });
-}
+    art.fx = { kind: 'drift' };
+    art.fx.c = skinLayer((f) => curtains(f, ['255,130,210', '120,255,220'], 120, 0.45), 2);
+  },
+};
 const FX_MIN = 16, // on-screen radius in px under which a pattern's living layer is not drawn
   SKIN_BIG = { swirl: 1, tiger: 1, cow: 1, glaze: 1, marble: 1, foil: 1, aurora: 1, galaxy: 1 }; // whole-body pictures, painted at 512
 let skinM = null; // one matrix for every pattern fill: nothing is made per body per frame

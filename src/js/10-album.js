@@ -57,26 +57,21 @@ function pickBotName(mass) {
 
 // saved as kus.album: { c: { sticker id: times eaten }, r: [ids of rows already paid] }
 const album = { c: {}, r: [] };
-try {
-  const a = JSON.parse(localStorage.getItem('kus.album') || 'null');
+{
+  const a = save.json('kus.album');
   if (a && typeof a.c === 'object' && a.c) for (const k in a.c) if (STICKERS.some((s) => s.id === k) && a.c[k] > 0) album.c[k] = Math.floor(a.c[k]);
   if (a && Array.isArray(a.r)) album.r = a.r.filter((x) => ALBUM_ROWS.some((r) => r[0] === x));
-} catch (e) {}
+}
 function saveAlbum() {
-  try {
-    localStorage.setItem('kus.album', JSON.stringify(album));
-  } catch (e) {}
+  save.set('kus.album', album);
 }
 // kus.albumOld: stickers opened under the old one-swallow rule, written once, so NEED never closes a sticker a player already has
-let albumOld = [];
-try {
-  const o = localStorage.getItem('kus.albumOld');
-  if (o) albumOld = [].concat(JSON.parse(o) || []);
-  else {
-    albumOld = STICKERS.filter((s) => album.c[s.id] > 0 && album.c[s.id] < NEED[s.tier]).map((s) => s.id);
-    localStorage.setItem('kus.albumOld', JSON.stringify(albumOld));
-  }
-} catch (e) {}
+let albumOld = save.json('kus.albumOld');
+if (albumOld !== null) albumOld = [].concat(albumOld);
+else {
+  albumOld = STICKERS.filter((s) => album.c[s.id] > 0 && album.c[s.id] < NEED[s.tier]).map((s) => s.id);
+  save.set('kus.albumOld', albumOld);
+}
 const need = (s) => NEED[s.tier];
 const hasSticker = (s) => (album.c[s.id] || 0) >= need(s) || albumOld.includes(s.id);
 const albumCount = () => STICKERS.filter(hasSticker).length;

@@ -28,7 +28,7 @@ let mode = 'free',
   prevBest3 = 0,
   lastFx = '';
 let run = runRecord(0); // the run's record (10-run): totals across lives in the timed mode, its missions, its payout
-const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
+const SET = { lefty: true, hv: 2, bs: 1, gfx: 'auto', fps: false, cap: false }; // lefty: Кусь and Язык on the left, the joystick hint on the right (the default); hv 2: the hand in this save was chosen under that default
 const DIFFS = {
   // start mass, how eagerly bots go for you, seconds between lucky escapes (0 = none), your speed edge, how long a bot keeps chasing
   easy: { start: 55, hunt: 0.5, grace: 7, speed: 1.12, chase: 2.5 },
@@ -99,16 +99,12 @@ let chosen = randi(PALS.length),
   menuTarget = null,
   menuSwitchT = 0;
 const CHEAT = { god: false, cd: false, mega: false, peace: false, magnet: false, slow: false, heal: false, speed: 1 };
-try {
+{
   // store builds have no admin panel, so cheats saved by an earlier build could never be turned off there
-  const cs = PLATFORM === 'web' ? JSON.parse(localStorage.getItem('kus.cheat') || '{}') : {};
-  for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
-} catch (e) {}
-const saveCheats = () => {
-  try {
-    localStorage.setItem('kus.cheat', JSON.stringify(CHEAT));
-  } catch (e) {}
-};
+  const cs = PLATFORM === 'web' ? save.json('kus.cheat', {}) : {};
+  if (typeof cs === 'object') for (const k in CHEAT) if (k in cs) CHEAT[k] = cs[k];
+}
+const saveCheats = () => save.set('kus.cheat', CHEAT);
 const cheatsOn = () => CHEAT.god || CHEAT.cd || CHEAT.mega || CHEAT.peace || CHEAT.magnet || CHEAT.slow || CHEAT.heal || CHEAT.speed !== 1;
 const cam = { x: WORLD / 2, y: WORLD / 2, z: 0.6, zb: 0.6, zk: 0, zv: 0, kx: 0, ky: 0, kvx: 0, kvy: 0, shake: 0, sa: null }; // zb: zoom that follows the player; zk: spring on top of it; kx, ky: spring nudge in screen pixels
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); // no shake or flash
@@ -136,8 +132,20 @@ function setPad(on) {
   }
 }
 function haptic(ms) {
-  // a tap in the hand on every bite, where the device allows it
+  // a tap in the hand on every bite, where the device allows it: the gamepad's rumble in pad mode, the app's own haptics
+  // (iPhone Safari has no navigator.vibrate), Telegram's, or the phone's vibration
   try {
+    if (padMode) {
+      const g = navigator.getGamepads && navigator.getGamepads()[pad.idx],
+        va = g && g.vibrationActuator;
+      if (va && va.playEffect) {
+        const k = Math.min(1, ms / 35);
+        va.playEffect('dual-rumble', { duration: Math.round(ms * 2.5), strongMagnitude: 0.6 * k, weakMagnitude: k }).catch(() => {});
+      }
+      return;
+    }
+    const nat = PLATFORM === 'app' && window.KUS_NATIVE;
+    if (nat && typeof nat.haptic === 'function') return void nat.haptic(ms > 20 ? 'heavy' : 'light');
     const tg = window.Telegram && window.Telegram.WebApp;
     if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(ms > 20 ? 'heavy' : 'light');
     else if (touchMode && navigator.vibrate) navigator.vibrate(ms);

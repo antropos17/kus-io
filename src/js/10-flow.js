@@ -24,7 +24,7 @@ function feedKill(A, B) {
     state === 'play' &&
     player &&
     player.alive &&
-    (Math.hypot(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
+    (hyp(A.x - player.x, A.y - player.y) < (Math.max(W, H) / cam.z) * 0.6 || A === biggest())
   )
     addFeed(t('feed.ate', `<b>${esc(A.isPlayer ? A.name : nameOf(A.name))}</b>`, `<b>${esc(accOf(B))}</b>`));
 }
@@ -46,9 +46,7 @@ const MTYPES = [
 ];
 const skinOpen = (id) => owns('skin', id);
 function saveM() {
-  try {
-    localStorage.setItem('kus.m', JSON.stringify(M));
-  } catch (e) {}
+  save.set('kus.m', M);
 }
 function rollMissions() {
   // finished missions make way for new ones, each a little bigger than the last of its kind
@@ -242,16 +240,14 @@ function startGame() {
   Sfx.init();
   const typed = (nick.value || '').trim().slice(0, 14),
     name = typed || t('defName');
-  try {
-    localStorage.setItem('kus.name', typed); // the default is never saved: it follows the language
-    localStorage.setItem('kus.color', String(chosen));
-    localStorage.setItem('kus.hat', chosenHat);
-    localStorage.setItem('kus.eyes', chosenEyes);
-    localStorage.setItem('kus.trail', chosenTrail);
-    localStorage.setItem('kus.skin', chosenSkin);
-    localStorage.setItem('kus.mode', mode);
-    localStorage.setItem('kus.diff', diffPick || diff);
-  } catch (e) {}
+  save.set('kus.name', typed); // the default is never saved: it follows the language
+  save.set('kus.color', String(chosen));
+  save.set('kus.hat', chosenHat);
+  save.set('kus.eyes', chosenEyes);
+  save.set('kus.trail', chosenTrail);
+  save.set('kus.skin', chosenSkin);
+  save.set('kus.mode', mode);
+  save.set('kus.diff', diffPick || diff);
   fixDiff();
   clearAsk();
   runStart();
@@ -401,7 +397,7 @@ function pickMenuTarget() {
   for (const b of blobs) {
     if (!b.alive) continue;
     let near = 0;
-    for (const o of blobs) if (o !== b && o.alive && Math.hypot(o.x - b.x, o.y - b.y) < 700) near++;
+    for (const o of blobs) if (o !== b && o.alive && hyp(o.x - b.x, o.y - b.y) < 700) near++;
     const s = near * 2 + Math.min(b.mass, 400) / 80 + rand();
     if (s > ps) {
       ps = s;
@@ -556,9 +552,7 @@ function updateHUD(dt) {
       if (seen[key]) return;
       seen[key] = 1;
       addFeed(html, 6500);
-      try {
-        localStorage.setItem('kus.seen', JSON.stringify(seen));
-      } catch (e) {}
+      save.set('kus.seen', seen);
     };
     if (tutor) {
       // the first run: say how to bite once the snack is really within reach, then let it be an ordinary candy
@@ -567,7 +561,7 @@ function updateHUD(dt) {
         q.tame = false;
         tutor = null;
         if (player.stats.bites > 0) addFeed(touchMode ? t('tip.colorsT') : t('tip.colorsM'), 5200);
-      } else if (Math.hypot(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
+      } else if (hyp(q.x - player.x, q.y - player.y) - q.Rs - player.Rs < 50)
         hint('bite', touchMode ? t('tip.biteT') : padMode ? t('tip.biteP') : t('tip.biteM'));
     }
     if (run.dayNote && !tutor) {
@@ -623,6 +617,14 @@ function update(dt) {
       player.tx = player.x + stick.vx * reach;
       player.ty = player.y + stick.vy * reach;
       if (input.dashHeld && player.dashCd <= 0) input.dash = true;
+    } else if (kb.on) {
+      // WASD or the arrows: eight ways at full stick, none held stops the candy
+      const kx = kb.r - kb.l,
+        ky = kb.d - kb.u,
+        km = Math.sqrt(kx * kx + ky * ky),
+        reach = km ? ((player.Rs * 1.1 + 40) * 1.6) / km : 0;
+      player.tx = player.x + kx * reach;
+      player.ty = player.y + ky * reach;
     } else {
       player.tx = player.x + (input.sx - W / 2) / cam.z;
       player.ty = player.y + (input.sy - H / 2) / cam.z;

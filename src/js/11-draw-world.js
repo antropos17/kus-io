@@ -33,9 +33,7 @@ function setTray(id) {
   chosenTray = TRAYS[id] ? id : 'choco';
   tilePat = null;
   bgT = 0;
-  try {
-    localStorage.setItem('kus.tray', chosenTray);
-  } catch (e) {}
+  save.set('kus.tray', chosenTray);
 }
 function ensurePattern() {
   // one segment of a chocolate bar (or another tray), repeated; rebuilt only when the tray changes
