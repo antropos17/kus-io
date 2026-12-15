@@ -37,10 +37,11 @@ class Strand {
     if (this.dead) return;
     this.t += dt;
     const P = this.p,
-      last = this.N - 1;
+      last = this.N - 1,
+      damp = Math.pow(0.84, dt * 60); // 0.84 a frame at 60 fps, the same sway at any frame rate
     for (const q of P) {
-      const vx = (q.x - q.ox) * 0.84,
-        vy = (q.y - q.oy) * 0.84;
+      const vx = (q.x - q.ox) * damp,
+        vy = (q.y - q.oy) * damp;
       q.ox = q.x;
       q.oy = q.y;
       q.x += vx;
@@ -90,7 +91,7 @@ class Strand {
       let total = 0;
       for (let i = 0; i < last; i++) total += hyp(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
       const per = total / last;
-      this.seg += (per - this.seg) * (per > this.seg ? 0.6 : 0.12); // taffy yields instead of snapping at once
+      this.seg += (per - this.seg) * (1 - Math.pow(per > this.seg ? 0.4 : 0.88, dt * 60)); // taffy yields instead of snapping at once (0.6 and 0.12 a frame at 60 fps)
       this.w = Math.sqrt(this.vol / Math.max(total, 1)); // same volume, longer string = thinner
       if (this.w < this.w0 * 0.34 || this.t > this.maxT || this.chunk.state !== 'held' || this.chunk.dead || !this.src.alive) this.snap();
       else {
@@ -575,6 +576,7 @@ function swallowWhole(A, B) {
     floatText(A.x, A.y - A.Rs - 30 / cam.z, (A.combo > 1 ? '+' : t('float.yum') + '+') + Math.round(gain), '#ffd23f', 28); // in a streak its stamps do the talking
     Sfx.gulp(1);
     cam.shake = Math.max(cam.shake, 7);
+    cam.sa = Math.atan2(B.y - A.y, B.x - A.x); // a gulp tugs the camera toward the swallowed candy
     if (!calm && !B.boss) {
       slowT = slowLen = 0.4;
       slowDip = 0.32;
@@ -585,6 +587,7 @@ function swallowWhole(A, B) {
     Sfx.hurt();
     flashT = 0.5;
     cam.shake = 12;
+    cam.sa = Math.atan2(B.y - A.y, B.x - A.x); // the player is knocked away from the candy that ate it
     runDeath(A);
   } else if (state === 'play') {
     const v = hearVol(B.x, B.y) * 0.5;
@@ -656,14 +659,11 @@ function updateTongue(b, dt) {
       const f = food[i],
         dx = f.x - T.tx,
         dy = f.y - T.ty;
-      if (dx * dx + dy * dy < 400 && !(f.kind && f.delay > 0)) {
-        b.mass += f.m;
-        removeFood(i);
-        if (b.isPlayer) Sfx.pop();
-      }
+      if (dx * dx + dy * dy < 400 && foodReady(f, b)) eatFood(b, i);
     }
     for (const o of blobs) {
       if (o === b || !o.alive || o.spawnT > 0 || o.safe || (b.ai && o.isPlayer && CHEAT.peace)) continue;
+      if (!b.isPlayer && (o.boss || o.tame)) continue; // the boss and the newcomer's snack are the player's alone
       const dx = T.tx - o.x,
         dy = T.ty - o.y,
         a = Math.atan2(dy, dx);

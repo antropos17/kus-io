@@ -59,7 +59,9 @@ class Blob {
     this.sqV = 0;
     this.sqA = 0;
     this.rip = null;
-    this.bumpAt = -9; // jelly wobble of the whole body, and the ripple a bite sends round it this.blinkT = rand(1, 5); this.blink = 0;
+    this.bumpAt = -9; // jelly wobble of the whole body, and the ripple a bite sends round it
+    this.blinkT = rand(1, 5);
+    this.blink = 0;
     this.mouth = 0;
     this.mouthV = 0;
     this.mouthWant = 0;
