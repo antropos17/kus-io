@@ -108,10 +108,13 @@ function countUp(el, n) {
     el.textContent = '+' + n;
     return;
   }
+  let ticks = 0;
   const t0 = performance.now(),
     tick = () => {
       const k = Math.min(1, (performance.now() - t0) / 800);
       el.textContent = '+' + Math.round(n * (1 - (1 - k) * (1 - k)));
+      // the count ticks like coins into a jar, a semitone higher each time: eight ticks over the 0.8 s
+      if (k * 8 >= ticks + 1 && ticks < 8) Sfx.tick(ticks++);
       if (k < 1) requestAnimationFrame(tick);
     };
   tick();
@@ -347,6 +350,7 @@ function showOver() {
   $('sTimeL').textContent = t(t3 ? 'st.deaths' : 'st.time');
   $('overMis').innerHTML = missionRows();
   renderSweet(mode, score);
+  lvlShow(run.lvl);
   renderAlbumLine();
   const streak = daily ? dailyStreak(run.day) : 0;
   bestEl.textContent = run.cheated
@@ -365,6 +369,14 @@ function showOver() {
         : best > prevBest
           ? t('best.recNew', best)
           : t('rec', best);
+  // a new record of the free run or of 3 minutes is a gold pill (the candy of the day's line also carries its streak)
+  if (!run.cheated && !daily && !won && (t3 ? best3 > prevBest3 : best > prevBest)) {
+    const pill = document.createElement('span'); // an inline pill: it colours the line without making it taller
+    pill.textContent = bestEl.textContent;
+    bestEl.textContent = '';
+    bestEl.appendChild(pill);
+    bestEl.classList.add('new');
+  } else bestEl.classList.remove('new');
   if (won && !run.cheated)
     bestEl.textContent = won.lap
       ? t('best.lap', mmss(clearRec.best))
@@ -522,6 +534,7 @@ function updateHUD(dt) {
   hudT = 0.25;
   if (player && player.alive && state === 'play') {
     mission('mass', player.mass, true);
+    annRecord();
     mission('time', time - player.stats.t0, true);
   }
   const tl = Math.ceil(timeLeft);
@@ -545,7 +558,11 @@ function updateHUD(dt) {
   if (player && player.alive && state === 'play') {
     if (leader === player) {
       mission('top', 0.25);
-      if (was !== player) addFeed(t('feed.leader'), 5200);
+      if (was !== player) {
+        addFeed(t('feed.leader'), 5200);
+        Sfx.ding(6); // the top of the table: the bell's highest note and a tap in the hand
+        haptic(15);
+      }
     }
     const view = (Math.max(W, H) / cam.z) * 0.5; // explain each new thing the first time it comes into view
     const hint = (key, html) => {

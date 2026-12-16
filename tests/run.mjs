@@ -862,6 +862,86 @@ test('sugar: earned in a clean run, paid at the end, one chest pick, two-tap sho
 
 const CHEST_END = `const k = window.__kus; k.setSugar(0); k.pause(true); k.setMode('t3'); k.startGame(); k.player.spawnT = 0; k.run.sugar = 200; k.setTimeLeft(0.001); for (let i = 0; i < 90; i++) k.update(1 / 60);`;
 
+test('level: a clean run gives experience, a level-up pays its sugar once through the ledger, a run with cheats gives nothing', async () => {
+  const g = await open({ play: false, returning: true });
+  const r = await g.page.evaluate(`(() => { const k = window.__kus, out = {};
+    out.curve = [1, 2, 3].map((L) => k.lvlOf([0, 100, 240][L - 1]).L).join(',') + '|' + k.lvlOf(99).L + '|' + k.lvlOf(239).x;
+    out.xp = k.runXp({ cheated: false, max: 400, bites: 20, kills: 3, mis: [0], won: null });
+    out.xpCheat = k.runXp({ cheated: true, max: 400, bites: 20, kills: 3, mis: [0], won: null });
+    // a run that crosses level 2 and 3 (and the rank at 4 when it starts at 3)
+    k.lvlXp = 90; k.setSugar(0); k.pause(true); k.setMode('t3'); k.startGame(); k.player.spawnT = 0;
+    k.run.sugar = 50; k.player.stats.bites = 200; k.player.stats.maxMass = 900; k.setTimeLeft(0.001);
+    for (let i = 0; i < 120; i++) k.update(1 / 60);
+    out.g = k.run.lvl; out.bank = k.sugar; out.got = k.run.got; out.saved = localStorage.getItem('kus.lvl');
+    out.row = !document.getElementById('lvl').classList.contains('hidden'); out.xpText = document.getElementById('lvlXp').textContent;
+    // the second call of runEnd pays nothing
+    const b = k.sugar; k.runEnd(); out.twice = k.sugar - b;
+    // cheats: no experience and no row
+    k.toMenu(); const x0 = k.lvlXp; k.CHEAT.god = true; k.startGame(); k.player.spawnT = 0; k.update(1 / 60); k.player.stats.bites = 200; k.setTimeLeft(0.001);
+    for (let i = 0; i < 120; i++) k.update(1 / 60);
+    out.cheatXp = k.lvlXp - x0; out.cheatRow = document.getElementById('lvl').classList.contains('hidden'); k.CHEAT.god = false;
+    k.toMenu(); out.chip = document.getElementById('lvlChip').textContent; out.chipA = document.getElementById('lvlChip').getAttribute('aria-label');
+    return out; })()`);
+  assert(r.curve === '1,2,3|1|139', `level curve ${r.curve}`);
+  assert(r.xp === 60 + 10 + 12 + 15 && r.xpCheat === 0, `xp ${r.xp}, with cheats ${r.xpCheat}`);
+  const g1 = r.g;
+  assert(g1 && g1.x0 === 90 && g1.from === 1 && g1.to >= 3, `gain ${JSON.stringify(g1)}`);
+  let want = 0;
+  for (let L = 2; L <= g1.to; L++) want += await g.page.evaluate(`window.__kus.lvlSugar(${L})`);
+  assert(g1.sugar === want && r.bank === r.got + want, `level sugar ${g1.sugar} want ${want}; bank ${r.bank} = got ${r.got} + ${want}?`);
+  assert(r.saved === String(90 + g1.n) && r.row && r.xpText === `+${g1.n} опыта`, `saved ${r.saved}, row ${r.row}, "${r.xpText}"`);
+  assert(r.twice === 0, `a second runEnd paid ${r.twice}`);
+  assert(r.cheatXp === 0 && r.cheatRow, `cheats gave ${r.cheatXp} xp, row hidden ${r.cheatRow}`);
+  assert(r.chip === String(g1.to) && /^Уровень \d+, .+: \d+ из \d+ опыта$/.test(r.chipA), `chip "${r.chip}" "${r.chipA}"`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('level: the end card fills the bar and pops at a level-up; it fits 360×640 and 844×390 with the buttons on screen', async () => {
+  for (const [w, h] of [
+    [360, 640],
+    [844, 390],
+    [390, 844],
+  ]) {
+    const g = await open({ play: false, returning: true, width: w, height: h, touch: true });
+    const r = await g.page.evaluate(`(async () => { const k = window.__kus;
+      k.lvlXp = 95; k.pause(true); k.setMode('free'); k.startGame(); k.player.spawnT = 0; k.player.stats.maxMass = 300; k.player.stats.bites = 30; k.run.sugar = 60;
+      k.die(); for (let i = 0; i < 90; i++) k.update(1 / 60);
+      k.pause(false);
+      await new Promise((ok) => setTimeout(ok, 2600));
+      const el = document.getElementById('lvl'), b = (id) => document.getElementById(id).getBoundingClientRect();
+      return { up: el.classList.contains('up'), n: document.getElementById('lvlN').textContent, name: document.getElementById('lvlName').textContent,
+        fill: parseFloat(document.getElementById('lvlFill').style.width), to: k.run.lvl.to, row: b('lvl'), again: b('again'), menu: b('toMenu'), H: innerHeight }; })()`);
+    assert(r.up && r.n === String(r.to) && r.name.startsWith(`Уровень ${r.to}!`), `${w}x${h}: pop ${r.up}, badge ${r.n}, "${r.name}"`);
+    assert(r.fill > 0 && r.fill < 100, `${w}x${h}: bar at ${r.fill}%`);
+    assert(r.row.height > 20 && r.row.height < 44, `${w}x${h}: the row is ${r.row.height} px tall`);
+    assert(r.again.bottom <= r.H && r.menu.bottom <= r.H, `${w}x${h}: the buttons leave the screen (${r.again.bottom}, ${r.menu.bottom} of ${r.H})`);
+    assert(g.errors.length === 0, g.errors.join(' | '));
+    await g.close();
+  }
+});
+
+test('record: the big gold word comes once a run when the peak passes the record of its mode, never for a small first record or with cheats', async () => {
+  const g = await open({ play: false, returning: true });
+  const r = await g.page.evaluate(`(() => { const k = window.__kus, out = {}, el = document.getElementById('announce');
+    const go = (best, mass, cheat) => {
+      localStorage.setItem('kus.best', String(best));
+      k.toMenu(); k.pause(true); k.setMode('free'); k.CHEAT.god = !!cheat; k.startGame(); k.player.spawnT = 0; k.run.recShown = false;
+      k.setBest(best); k.player.mass = mass; for (let i = 0; i < 40; i++) k.update(1 / 60); k.CHEAT.god = false;
+      return { on: el.classList.contains('on') && el.classList.contains('ann-rec'), word: el.textContent.trim(), shown: k.run.recShown };
+    };
+    out.beat = go(200, 260); out.again = (() => { k.annReset(); for (let i = 0; i < 40; i++) k.update(1 / 60); return el.classList.contains('on'); })();
+    out.under = go(200, 150); out.small = go(30, 120); out.cheat = go(200, 260, true);
+    return out; })()`);
+  assert(r.beat.on && r.beat.word === 'Новый рекорд!' && r.beat.shown, `beat: ${JSON.stringify(r.beat)}`);
+  assert(!r.again, 'the word came twice in one run');
+  assert(!r.under.on && !r.under.shown, `under the record: ${JSON.stringify(r.under)}`);
+  assert(!r.small.on && !r.small.shown, `a record of 30: ${JSON.stringify(r.small)}`);
+  assert(!r.cheat.on && !r.cheat.shown, `with cheats: ${JSON.stringify(r.cheat)}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
 test('chest: one paid reroll, the price is three times the base, never twice', async () => {
   const g = await open({ play: false });
   const r = await g.page.evaluate(`(() => { ${CHEST_END}
@@ -3419,6 +3499,83 @@ test('sakuga bite: the hit grows with the streak, juice, stains from ×2, fallin
   assert(S(w) === S([['LUNGE!'], ['BITE THE LEADER!']]), `English words: ${S(w)}`);
   assert(e.errors.length === 0, e.errors.join(' | '));
   await e.close();
+});
+
+test('music: a run plays its tune; «Без музыки», the sound button and a hidden page silence it; the choice is kept; the mood follows the game', async () => {
+  const g = await open({ returning: true });
+  const sleep = (ms) => g.page.waitForTimeout(ms);
+  const st = () =>
+    g.page.evaluate(() => {
+      const T = window.__kus.Tune;
+      return {
+        notes: T.notes,
+        mood: T.mood,
+        want: T.want,
+        gain: T.bus ? T.bus.gain.value : -1,
+        running: !!window.__kus.Sfx.ac && window.__kus.Sfx.ac.state === 'running',
+      };
+    });
+  await sleep(2500);
+  const a = await st();
+  assert(a.running && a.mood === 'run' && a.notes > 10 && a.gain > 0.05, `a run's tune: ${JSON.stringify(a)}`);
+  // «Без музыки»: the level glides down and no notes are made
+  await g.page.evaluate(() => document.querySelector('#musSeg [data-v="0"]').click());
+  await sleep(1500);
+  const b0 = await st();
+  await sleep(1000);
+  const b1 = await st();
+  assert(b1.gain < 0.01 && b1.notes === b0.notes, `off: ${JSON.stringify(b0)} → ${JSON.stringify(b1)}`);
+  const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('kus.set')).music);
+  assert(saved === false, `kus.set.music is ${saved}`);
+  // on again, then the sound button silences it too
+  await g.page.evaluate(() => document.querySelector('#musSeg [data-v="1"]').click());
+  await sleep(1500);
+  const c = await st();
+  assert(c.gain > 0.05, `on again: ${JSON.stringify(c)}`);
+  await g.page.evaluate(() => {
+    window.__kus.Sfx.on = false;
+  });
+  await sleep(1500);
+  const d0 = await st();
+  await sleep(800);
+  const d1 = await st();
+  assert(d1.gain < 0.01 && d1.notes === d0.notes, `muted: ${JSON.stringify(d1)}`);
+  await g.page.evaluate(() => {
+    window.__kus.Sfx.on = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  });
+  await sleep(1500);
+  const hid = await st();
+  await g.page.evaluate(() => {
+    delete document.hidden;
+  });
+  assert(hid.gain < 0.01, `a hidden page: ${JSON.stringify(hid)}`);
+  // the menu's mood after the bar line, the boss's while a boss is on the field
+  await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.die();
+    k.toMenu();
+  });
+  await sleep(3500);
+  const e = await st();
+  const boss = await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.setMode('free');
+    k.startGame();
+    const B = k.blobs.find((b) => b !== k.player);
+    B.boss = {};
+    const m = k.tuneMood();
+    B.boss = null;
+    return m;
+  });
+  assert(e.mood === 'menu' && e.want === 'menu' && boss === 'boss', `menu mood ${JSON.stringify(e)}, boss ${boss}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+  // a saved «off» is read at boot, and the settings show it
+  const h = await open({ play: false, returning: true, init: `localStorage.setItem('kus.set', JSON.stringify({ music: false }))` });
+  const off = await h.page.evaluate(() => document.querySelector('#musSeg [data-v="0"]').getAttribute('aria-pressed'));
+  assert(off === 'true', `a saved «off» shows as ${off}`);
+  await h.close();
 });
 
 test('sound: every effect plays without throwing', async () => {

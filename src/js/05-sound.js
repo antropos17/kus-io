@@ -57,6 +57,7 @@ const Sfx = {
       } catch (e) {}
       if (ac.state === 'suspended') ac.resume().catch(() => {});
       this.load();
+      Tune.start(); // 05-tune: the music's bus and clock, on the same context
     } catch (e) {
       this.ac = null;
     }

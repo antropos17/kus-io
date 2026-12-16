@@ -170,6 +170,7 @@ function start() {
   if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
   SET.fps = st.fps === true;
   SET.cap = st.cap === true;
+  SET.music = st.music !== false; // on unless turned off
   if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
   const dv = save.str('kus.diff');
   if (DIFFS[dv]) diff = dv;
@@ -248,6 +249,9 @@ window.__kus = {
   EN_NAMES,
   nameOf,
   Sfx,
+  Tune,
+  TUNE,
+  tuneMood,
   SFX_DATA,
   botStat, // what the smarter bots of hard and extreme have done (09-bots)
   get packs() {
@@ -470,6 +474,21 @@ window.__kus = {
   toMenu,
   die: runDeath, // tests: a death without staging a bite
   ANN,
+  // the candy's level (10-level) and the record's word (10-announce)
+  LVL,
+  lvlOf,
+  lvlGain,
+  runXp,
+  lvlSugar,
+  rankOf,
+  get lvlXp() {
+    return lvlXp;
+  },
+  set lvlXp(v) {
+    lvlXp = v;
+  },
+  annRecord,
+  REC_MIN,
   get ann() {
     return ann;
   },
@@ -529,6 +548,9 @@ window.__kus = {
   },
   setTimeLeft(v) {
     timeLeft = v;
+  },
+  setBest(v) {
+    best = v; // the free-play record the run compares against (read from kus.best at boot only)
   },
   stick,
   get touch() {

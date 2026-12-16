@@ -37,6 +37,18 @@ So `PRICE_K = 2.8`: the whole wardrobe costs 955 000 and takes about 30 hours (n
 
 `AD_SUGAR` and `PACKS` were scaled by the same 2.8 so they keep their meaning: an ad is 800 (about 1.5 minutes of play at ~520 a minute, as the shop design intended), the packs are 14 000, 42 000 and 112 000 (the same 1.5 %, 4.4 % and 11.7 % of the wardrobe as before; about 27 minutes, 1.4 hours and 3.7 hours of play). The packs' store prices are still not set.
 
+## The candy's level («Уровень конфеты»): the measurement of 16.12, `PRICE_K` stays 2.8
+
+The candy's level (`src/js/10-level.js`) pays sugar through `ledgerAdd` at each level-up: `100 + 15 × level`, doubled when the level opens a new rank. A clean run's experience is the root of its peak mass × 3, half a point a bite, 4 a swallow whole, 15 a mission, 40 a win. The first idea (`20 + 5 × level`) was below 1 % of the income and nobody would have felt it; at `100 + 15 × level` a level-up is about a minute of play, roughly 3 % of the road.
+
+`sugar-curve` on 4 chains × 35 hours, normal autopilot, the build with the level (no extrapolation this time: every chain played its 35 hours, 1176 runs, 0 errors, 88 minutes of wall time):
+
+| Autopilot | Sugar an hour (runs + missions + levels + chest) | Missions an hour | Wardrobe at `PRICE_K = 1` | `PRICE_K` for 30 h | First purchase at 2.8 |
+|---|---|---|---|---|---|
+| normal | 31 500-37 700 per chain (chest 1 700) | 9.4 | 11.1 h (11.0-11.2) | 2.82 (27-33 h: 2.55-3.20) | 15.0-18.3 min |
+
+So `PRICE_K` stays 2.8: the level's sugar takes the place of the 1-2 hours the 8.12 measurement expected to lose to its extrapolation. The first purchase (the bow, 5 500) comes at the end of the autopilot's first long free run in every chain: the autopilot lives to the 15-minute cap of its free runs and is paid only at the end, so the minute is set by that run's length, not by the prices (8.12 had the same step, 10.4-16.7). A real newcomer dies sooner and buys after a few short runs plus the first level-ups. The weak autopilot was not measured again.
+
 ## How to verify the prices: `tools/sugar-curve.mjs`
 
 ```

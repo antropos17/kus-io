@@ -8,7 +8,7 @@ const annEl = $('announce'),
   annWord = annEl.querySelector('b');
 function annSwallow(B) {
   // called from swallowWhole for the player's own swallow, before the streak's stamp; true when it brought a word
-  if (B.boss) return annReset(), false; // the Big Cake has its own win arc: it does not count and ends the chain
+  if (B.boss) return (annReset(), false); // the Big Cake has its own win arc: it does not count and ends the chain
   ann.n = time - ann.at <= ANN.win ? ann.n + 1 : 1;
   ann.at = time;
   if (ann.n < 2) return false;
@@ -18,13 +18,14 @@ function annSwallow(B) {
 const ANN_SIZE = [0, 0, 1, 1.12, 1.24, 1.36], // font scale of each step on a 34 px base
   ANN_SPR = ['#ff5d8f', '#ffd23f', '#7ad7ff', '#9be15d', '#c49bff', '#fff6e8', '#ff9a3d'];
 let annMeasure = null;
-function annShow(step) {
+function annShow(step, key) {
+  // key: another word in the same place and size as step's (the record); the colours stay step's unless the key has its own
   if (state !== 'play' || !runActive) return;
   ann.step = step;
   ann.t = 0;
-  annWord.textContent = t('ann.' + step);
+  annWord.textContent = t(key || 'ann.' + step);
   const glow = !calm && step >= ANN.glow;
-  annEl.className = 's' + step + (calm ? ' calm' : '') + (glow ? ' glow' : '');
+  annEl.className = 's' + step + (calm ? ' calm' : '') + (glow ? ' glow' : '') + (key ? ' ' + key.replace('.', '-') : '');
   annFit();
   stamps.length = 0; // one word on screen: a streak stamp already up makes way
   stampOut = null;
@@ -87,8 +88,28 @@ function annBurst(step) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, Math.PI * 2),
       sp = rand(160, 420);
-    parts.push({ x: P.x, y: P.y - P.Rs * 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: rand(3, 6), t: 0, T: rand(0.5, 0.9), c: ANN_SPR[i % ANN_SPR.length] });
+    parts.push({
+      x: P.x,
+      y: P.y - P.Rs * 0.4,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 120,
+      r: rand(3, 6),
+      t: 0,
+      T: rand(0.5, 0.9),
+      c: ANN_SPR[i % ANN_SPR.length],
+    });
   }
+}
+const REC_MIN = 60; // a record lower than this (the first runs) is beaten without a word
+function annRecord() {
+  // the run's peak passes the record of its mode: once a run, the big word in gold with its fountain, never a slow-down.
+  // A swallow's word already up goes first: this is asked again on the HUD's next quarter second
+  if (!runActive || run.recShown || run.cheated || !player || !player.alive || player.cheated || ann.step) return;
+  const prev = mode === 't3' ? best3 : mode === 'daily' ? run.dayPrev : best;
+  if (prev < REC_MIN || Math.max(run.max, player.mass) <= prev) return;
+  run.recShown = true;
+  annShow(4, 'ann.rec');
+  haptic(30);
 }
 addEventListener('resize', () => ann.step && annFit()); // a phone turned mid-word: refit it to the new screen
 function annHide() {
