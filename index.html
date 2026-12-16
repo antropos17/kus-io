@@ -7389,10 +7389,13 @@ function countUp(el, n) {
     el.textContent = '+' + n;
     return;
   }
+  let ticks = 0;
   const t0 = performance.now(),
     tick = () => {
       const k = Math.min(1, (performance.now() - t0) / 800);
       el.textContent = '+' + Math.round(n * (1 - (1 - k) * (1 - k)));
+      // the count ticks like coins into a jar, a semitone higher each time: eight ticks over the 0.8 s
+      if (k * 8 >= ticks + 1 && ticks < 8) Sfx.tick(ticks++);
       if (k < 1) requestAnimationFrame(tick);
     };
   tick();
