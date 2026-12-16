@@ -74,6 +74,8 @@ Between runs:
 - Sugar is earned for bites and for eating in a run without cheats. At the end of a run you pick one of three candies with a sugar bonus inside.
 - Sugar buys hats, patterns, eyes, a trail behind your candy and the tray you play on, in the menu. Everything is earned by playing; the whole wardrobe is meant to last about 30 hours of play (the prices are not measured against that yet).
 - Missions pay sugar, more with every round of missions.
+- Every clean run gives experience to your candy's level: the end card fills the bar and pops at each new level, a level-up pays a little sugar, and every few levels bring a new rank, from «Леденец» (lollipop) to «Король Кусь» (bite king). The menu shows the level in a ring next to your sugar.
+- Beat your record in the middle of a run and a big gold «Новый рекорд!» (new record) tells you so.
 - After you pick a chest candy you can pay sugar to shuffle and pick once more.
 - The album: swallow a candy whole and its sticker is yours. Thirty named candies in six rows, some much rarer than others; a full row pays sugar once.
 - The first visit gets a short menu (name, flavour, «Играть», play), and the first run starts with an easy snack in front of you.
@@ -84,6 +86,7 @@ Between runs:
 - Canvas 2D and plain JavaScript: no libraries, no framework, no server. All rivals are bots that run in the page.
 - Soft bodies: every candy is a ring of points that springs back to its shape, dents on contact and wobbles like jelly.
 - Sound: most effects are short recorded takes made with [earshot](https://github.com/Leonxlnx/earshot) and embedded in the page as data, so there are still no separate audio files. The stretchy strand, and any take that fails to decode, is synthesized with the Web Audio API.
+- Music: the game plays its own soft tune with the Web Audio API, no recordings. It changes with what you do: calm in the menu, with drums and a whistled tune in a run, faster and in a minor key when the Big Cake comes. It can be turned off in the settings; `node tools/tune.mjs` renders it to a WAV.
 - The graphics tune themselves: when frames start to drop, the game lowers the detail and then the resolution, and raises them again when there is room.
 - Movement does not depend on the frame rate, and the system "reduce motion" setting turns off flashes and camera kicks.
 
