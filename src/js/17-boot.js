@@ -470,6 +470,21 @@ window.__kus = {
   toMenu,
   die: runDeath, // tests: a death without staging a bite
   ANN,
+  // the candy's level (10-level) and the record's word (10-announce)
+  LVL,
+  lvlOf,
+  lvlGain,
+  runXp,
+  lvlSugar,
+  rankOf,
+  get lvlXp() {
+    return lvlXp;
+  },
+  set lvlXp(v) {
+    lvlXp = v;
+  },
+  annRecord,
+  REC_MIN,
   get ann() {
     return ann;
   },
@@ -529,6 +544,9 @@ window.__kus = {
   },
   setTimeLeft(v) {
     timeLeft = v;
+  },
+  setBest(v) {
+    best = v; // the free-play record the run compares against (read from kus.best at boot only)
   },
   stick,
   get touch() {

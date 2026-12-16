@@ -193,6 +193,7 @@ function renderBank(msg) {
   // the sugar balance; a message replaces it for a few seconds
   clearTimeout(bankT);
   bankEl.textContent = msg || t('bank', sugar);
+  lvlChip();
   if (msg) bankT = setTimeout(() => renderBank(), 3200);
 }
 const boxOf = (slot) => $(slot === 'hat' ? 'hats' : slot === 'skin' ? 'skins' : slot);
@@ -297,6 +298,16 @@ function renderSkins() {
     return `<button type="button" role="radio" aria-checked="${id === chosenSkin}" aria-label="${name}${why}" title="${name}${why}" data-s="${id}" data-slot="skin" data-id="${id}"${lock ? ' class="lock"' : ''}><canvas width="92" height="92"></canvas>${lock ? priceTag('skin', id) : ''}</button>`;
   }).join('');
   renderSecs();
+  skinsPainted = false;
+  const sec = skinsEl.closest('.sec');
+  if (!sec || sec.classList.contains('open')) paintSkins();
+}
+// The previews are painted when their section is open: painting every pattern's tile (the whole-body ones at 512 with
+// soft shadows) took about 0.7 s of a slow phone's start for a section that opens folded
+let skinsPainted = false;
+function paintSkins() {
+  if (skinsPainted) return;
+  skinsPainted = true;
   const pal = PALS[chosen];
   for (const btn of skinsEl.children) {
     // a little candy in the chosen flavour wearing each pattern
@@ -385,6 +396,7 @@ secsEl.addEventListener('click', (e) => {
     s.classList.toggle('open', open && s === sec);
     s.firstElementChild.setAttribute('aria-expanded', String(open && s === sec));
   }
+  if (open && sec.contains(skinsEl)) paintSkins();
   if (open) {
     // bring the opened section into view above the Play block; sideways the sections scroll on their own
     const box = getComputedStyle(secsEl).overflowY === 'auto' ? secsEl : menuCard,

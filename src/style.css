@@ -150,6 +150,7 @@ body.lite #stage .fill:before,body.lite #stage.hungry .jt,body.lite #stage.hungr
 #announce.calm.on b{animation-name:annCalm}
 #announce.hold b{animation-play-state:paused}
 #announce.s3{--c:#ffd23f;--o:#a3361a}#announce.s4{--c:#ff9a3c;--o:#5a1020}#announce.s5{--c:#ff4f7b;--o:#2a0812} /* the font size is set by annFit */
+#announce.ann-rec{--c:#ffe66b;--o:#7a3f10} /* the record's word: gold, after the steps' colours so it wins */
 #announce.glow.on:before{content:'';position:fixed;left:0;top:0;right:0;bottom:0;background:radial-gradient(ellipse at 50% 36%,var(--c),rgba(0,0,0,0) 70%);opacity:0;animation:annGlow 1.4s ease-out both}
 @keyframes annGlow{0%{opacity:0}12%{opacity:.35}100%{opacity:0}}
 #announce.hold:before{animation-play-state:paused}
@@ -205,6 +206,22 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #skins .pz{position:absolute;left:50%;bottom:0;transform:translateX(-50%);font:900 10px/1 var(--font);padding:2px 5px;border-radius:99px;background:#ead2b9;color:var(--ink);white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #skins .pz.can{background:var(--lemon)}
 #skins .pz.ask{background:var(--berry);color:#fff}
+#lvl{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}
+#lvl .lvb{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lemon);box-shadow:0 3px 0 #d9a91f}
+#lvl .lvb b{font:900 16px/1 var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+#lvl .lvw{flex:1 1 auto;min-width:0}
+#lvl .lvt{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font:800 12px/1.25 var(--font);color:#7a5a49}
+#lvlName{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lvlXp{flex:0 0 auto;font-variant-numeric:tabular-nums}
+#lvl .lvbar{height:10px;border-radius:99px;background:#f0dcc6;overflow:hidden}
+#lvlFill{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ff8fb0,var(--berry))}
+#lvl.up #lvlName{color:var(--berry2)}
+#lvl.up .lvb{animation:lvPop .55s cubic-bezier(.2,1.6,.4,1);box-shadow:0 3px 0 #d9a91f,0 0 0 4px rgba(255,210,63,.45)}
+#lvl.up #lvlFill{background:linear-gradient(90deg,#ffd23f,#ff9a3c)}
+@keyframes lvPop{0%{transform:scale(1)}35%{transform:scale(1.4) rotate(-8deg)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#lvl.up .lvb{animation:none}}
+#lvlChip{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ead2b9}
+#lvlChip b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--ink);font:900 13px/1 var(--font);font-variant-numeric:tabular-nums}
 #sweet{margin:0 0 16px;padding:8px 12px;border-radius:14px;background:#fff;box-shadow:inset 0 -3px 0 #f0dcc6}
 .sw1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sw1 b{font:900 26px/1.1 var(--font);color:var(--berry2);font-variant-numeric:tabular-nums}
@@ -223,6 +240,7 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #near{margin-top:6px}
 @media (max-height:760px){#over .card.rr #near{display:none}#over .card.rr #chestMore{display:flex;gap:8px;align-items:center;margin-top:6px}#over .card.paid #chestAgain{flex:0 0 46%;margin:0;padding:7px 4px;font-size:13px}#chestOdds{flex:1 1 0;min-width:0;margin:0;font-size:11px;text-align:left}#over .card.paid.stk #near,#over .card.paid.chal #stk{display:none}#over .card.paid.chal #near{display:none}#over .card.paid #overMis{display:none}#over .card.paid .stats div{padding:8px 12px}#over .card.paid .best{margin-top:6px}#over .card.paid.rr.stk:not(.trophy) .tag{display:none}}
 #near:empty{display:none}
+@media (max-height:760px) and (max-width:700px){#over .card.paid .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#over .card.paid .stats div{padding:7px 8px}#over .card.paid .stats b{font-size:20px}#over .card.paid .stats span{font-size:11px;line-height:1.15}} /* short phones held upright: the four tiles in one row make room for the level's row */
 #modeSeg [data-m=daily]{grid-column:1/-1;grid-row:1;display:flex;align-items:baseline;align-content:center;justify-content:center;gap:0 8px;flex-wrap:wrap}
 #modeSeg [data-m=daily] small{font:700 13px/1.2 var(--font);color:#7a5a49}
 #dif.fixed .segN{opacity:.45;pointer-events:none}
@@ -431,6 +449,13 @@ body.first.touch #feed div{max-width:min(calc(50vw - 52px),calc(100vw - 206px))}
   #over .card.rr #chestRow button{min-height:28px}
   #over .card.paid #chestAgain{padding:5px 4px}
   #over .card.paid .tag{display:none}
+  #over .card{position:relative}
+  #lvl{position:absolute;top:16px;right:66px;width:min(44%,320px);margin:0;gap:8px} /* sideways the level rides beside the title: the card has no row to spare */
+  #over .card.trophy #lvl{position:static;width:auto;margin:0 0 8px} /* the trophy centres its title and scrolls sideways anyway */
+  #lvl .lvb{flex-basis:26px;height:26px}
+  #lvl .lvb b{font-size:13px}
+  #lvl .lvt{margin-bottom:3px;font-size:11.5px}
+  #lvl .lvbar{height:8px}
   #over .card.paid .stats{margin-bottom:10px}
   #over .card.paid .best{margin-top:3px;font-size:13px}
   #over .card.paid .btn2{margin-top:8px;padding:8px}

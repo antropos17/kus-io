@@ -387,6 +387,7 @@ body.lite #stage .fill:before,body.lite #stage.hungry .jt,body.lite #stage.hungr
 #announce.calm.on b{animation-name:annCalm}
 #announce.hold b{animation-play-state:paused}
 #announce.s3{--c:#ffd23f;--o:#a3361a}#announce.s4{--c:#ff9a3c;--o:#5a1020}#announce.s5{--c:#ff4f7b;--o:#2a0812} /* the font size is set by annFit */
+#announce.ann-rec{--c:#ffe66b;--o:#7a3f10} /* the record's word: gold, after the steps' colours so it wins */
 #announce.glow.on:before{content:'';position:fixed;left:0;top:0;right:0;bottom:0;background:radial-gradient(ellipse at 50% 36%,var(--c),rgba(0,0,0,0) 70%);opacity:0;animation:annGlow 1.4s ease-out both}
 @keyframes annGlow{0%{opacity:0}12%{opacity:.35}100%{opacity:0}}
 #announce.hold:before{animation-play-state:paused}
@@ -442,6 +443,22 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #skins .pz{position:absolute;left:50%;bottom:0;transform:translateX(-50%);font:900 10px/1 var(--font);padding:2px 5px;border-radius:99px;background:#ead2b9;color:var(--ink);white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #skins .pz.can{background:var(--lemon)}
 #skins .pz.ask{background:var(--berry);color:#fff}
+#lvl{display:flex;align-items:center;gap:10px;margin:-4px 0 10px}
+#lvl .lvb{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lemon);box-shadow:0 3px 0 #d9a91f}
+#lvl .lvb b{font:900 16px/1 var(--font);color:var(--ink);font-variant-numeric:tabular-nums}
+#lvl .lvw{flex:1 1 auto;min-width:0}
+#lvl .lvt{display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font:800 12px/1.25 var(--font);color:#7a5a49}
+#lvlName{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lvlXp{flex:0 0 auto;font-variant-numeric:tabular-nums}
+#lvl .lvbar{height:10px;border-radius:99px;background:#f0dcc6;overflow:hidden}
+#lvlFill{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#ff8fb0,var(--berry))}
+#lvl.up #lvlName{color:var(--berry2)}
+#lvl.up .lvb{animation:lvPop .55s cubic-bezier(.2,1.6,.4,1);box-shadow:0 3px 0 #d9a91f,0 0 0 4px rgba(255,210,63,.45)}
+#lvl.up #lvlFill{background:linear-gradient(90deg,#ffd23f,#ff9a3c)}
+@keyframes lvPop{0%{transform:scale(1)}35%{transform:scale(1.4) rotate(-8deg)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){#lvl.up .lvb{animation:none}}
+#lvlChip{flex:0 0 34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#ead2b9}
+#lvlChip b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--ink);font:900 13px/1 var(--font);font-variant-numeric:tabular-nums}
 #sweet{margin:0 0 16px;padding:8px 12px;border-radius:14px;background:#fff;box-shadow:inset 0 -3px 0 #f0dcc6}
 .sw1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .sw1 b{font:900 26px/1.1 var(--font);color:var(--berry2);font-variant-numeric:tabular-nums}
@@ -460,6 +477,7 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #near{margin-top:6px}
 @media (max-height:760px){#over .card.rr #near{display:none}#over .card.rr #chestMore{display:flex;gap:8px;align-items:center;margin-top:6px}#over .card.paid #chestAgain{flex:0 0 46%;margin:0;padding:7px 4px;font-size:13px}#chestOdds{flex:1 1 0;min-width:0;margin:0;font-size:11px;text-align:left}#over .card.paid.stk #near,#over .card.paid.chal #stk{display:none}#over .card.paid.chal #near{display:none}#over .card.paid #overMis{display:none}#over .card.paid .stats div{padding:8px 12px}#over .card.paid .best{margin-top:6px}#over .card.paid.rr.stk:not(.trophy) .tag{display:none}}
 #near:empty{display:none}
+@media (max-height:760px) and (max-width:700px){#over .card.paid .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#over .card.paid .stats div{padding:7px 8px}#over .card.paid .stats b{font-size:20px}#over .card.paid .stats span{font-size:11px;line-height:1.15}} /* short phones held upright: the four tiles in one row make room for the level's row */
 #modeSeg [data-m=daily]{grid-column:1/-1;grid-row:1;display:flex;align-items:baseline;align-content:center;justify-content:center;gap:0 8px;flex-wrap:wrap}
 #modeSeg [data-m=daily] small{font:700 13px/1.2 var(--font);color:#7a5a49}
 #dif.fixed .segN{opacity:.45;pointer-events:none}
@@ -668,6 +686,13 @@ body.first.touch #feed div{max-width:min(calc(50vw - 52px),calc(100vw - 206px))}
   #over .card.rr #chestRow button{min-height:28px}
   #over .card.paid #chestAgain{padding:5px 4px}
   #over .card.paid .tag{display:none}
+  #over .card{position:relative}
+  #lvl{position:absolute;top:16px;right:66px;width:min(44%,320px);margin:0;gap:8px} /* sideways the level rides beside the title: the card has no row to spare */
+  #over .card.trophy #lvl{position:static;width:auto;margin:0 0 8px} /* the trophy centres its title and scrolls sideways anyway */
+  #lvl .lvb{flex-basis:26px;height:26px}
+  #lvl .lvb b{font-size:13px}
+  #lvl .lvt{margin-bottom:3px;font-size:11.5px}
+  #lvl .lvbar{height:8px}
   #over .card.paid .stats{margin-bottom:10px}
   #over .card.paid .best{margin-top:3px;font-size:13px}
   #over .card.paid .btn2{margin-top:8px;padding:8px}
@@ -809,7 +834,7 @@ document.getElementById('nojs').style.display = 'none';
     <h1 class="logo" data-th="logo">КУСЬ<span>.io</span></h1>
     <p class="tag" data-t="menu.tag">Откусывай куски от других конфет и расти.</p>
     <input id="nick" maxlength="14" placeholder="Твоё имя" autocomplete="off" spellcheck="false" aria-label="Имя" data-tp="nick.ph" data-ta="a.nick">
-    <div class="bankRow later"><p id="bank" aria-live="polite"></p><button id="albumBtn" class="btn2" type="button"></button><button id="shopBtn" class="btn2 hidden" type="button" data-t="shop.btn">Магазин</button></div>
+    <div class="bankRow later"><span id="lvlChip" role="img"><b>1</b></span><p id="bank" aria-live="polite"></p><button id="albumBtn" class="btn2" type="button"></button><button id="shopBtn" class="btn2 hidden" type="button" data-t="shop.btn">Магазин</button></div>
     </div>
     <p id="chal" class="hidden"></p>
     <div class="secs"><!-- folding sections: the head says what is chosen, one opens at a time -->
@@ -895,6 +920,7 @@ document.getElementById('nojs').style.display = 'none';
       <div><b id="sKills">0</b><span data-t="st.kills">съедено целиком</span></div>
       <div><b id="sTime">0:00</b><span id="sTimeL" data-t="st.time">время в игре</span></div>
     </div>
+    <div id="lvl" class="hidden"><span class="lvb"><b id="lvlN">1</b></span><div class="lvw"><div class="lvt"><span id="lvlName"></span><span id="lvlXp"></span></div><div class="lvbar"><i id="lvlFill"></i></div></div></div>
     <div id="sweet" class="hidden">
       <div class="sw1"><b id="sweetN">+0</b><span data-t="sweet.round">сахара за раунд</span><span id="sweetBank"></span></div>
       <p id="chestT"></p>
@@ -1732,6 +1758,22 @@ const STR = {
   'ann.3': ['Тройной кусь!!', 'Triple bite!!'],
   'ann.4': ['Обжорство!!!', 'Gluttony!!!'],
   'ann.5': ['Монстр кусь!!!', 'Monster bite!!!'],
+  'ann.rec': ['Новый рекорд!', 'New record!'], // the run's peak mass just passed the record of its mode (10-announce)
+  // the candy's level (10-level): the end card's row, the menu's chip, the ranks every few levels
+  'lvl.name': [(L, r) => `Ур. ${L} · ${r}`, (L, r) => `Lv ${L} · ${r}`],
+  'lvl.xp': [(n) => `+${n} опыта`, (n) => `+${n} XP`],
+  'lvl.up': [(L, n) => `Уровень ${L}! +${n} сахара`, (L, n) => `Level ${L}! +${n} sugar`],
+  'lvl.rank': [(r, n) => `Звание «${r}»! +${n} сахара`, (r, n) => `New rank: ${r}! +${n} sugar`],
+  'lvl.a': [(L, r, x, n) => `Уровень ${L}, ${r}: ${x} из ${n} опыта`, (L, r, x, n) => `Level ${L}, ${r}: ${x} of ${n} XP`],
+  'rank.0': ['Леденец', 'Lollipop'],
+  'rank.1': ['Мармеладка', 'Gummy'],
+  'rank.2': ['Жевака', 'Chewer'],
+  'rank.3': ['Хрустик', 'Cruncher'],
+  'rank.4': ['Грызун', 'Gnawer'],
+  'rank.5': ['Гроза подноса', 'Tray Terror'],
+  'rank.6': ['Сладкий босс', 'Sweet Boss'],
+  'rank.7': ['Легенда', 'Legend'],
+  'rank.8': ['Король Кусь', 'Bite King'],
   'w.close': ['На волоске!', 'Close call!'],
   'sum.streakSugar': [(c, n) => `Серия ×${c} · +${n} сахара`, (c, n) => `Streak ×${c} · +${n} sugar`],
   'sum.streak': [(c) => `Серия ×${c}`, (c) => `Streak ×${c}`],
@@ -6666,7 +6708,7 @@ const annEl = $('announce'),
   annWord = annEl.querySelector('b');
 function annSwallow(B) {
   // called from swallowWhole for the player's own swallow, before the streak's stamp; true when it brought a word
-  if (B.boss) return annReset(), false; // the Big Cake has its own win arc: it does not count and ends the chain
+  if (B.boss) return (annReset(), false); // the Big Cake has its own win arc: it does not count and ends the chain
   ann.n = time - ann.at <= ANN.win ? ann.n + 1 : 1;
   ann.at = time;
   if (ann.n < 2) return false;
@@ -6676,13 +6718,14 @@ function annSwallow(B) {
 const ANN_SIZE = [0, 0, 1, 1.12, 1.24, 1.36], // font scale of each step on a 34 px base
   ANN_SPR = ['#ff5d8f', '#ffd23f', '#7ad7ff', '#9be15d', '#c49bff', '#fff6e8', '#ff9a3d'];
 let annMeasure = null;
-function annShow(step) {
+function annShow(step, key) {
+  // key: another word in the same place and size as step's (the record); the colours stay step's unless the key has its own
   if (state !== 'play' || !runActive) return;
   ann.step = step;
   ann.t = 0;
-  annWord.textContent = t('ann.' + step);
+  annWord.textContent = t(key || 'ann.' + step);
   const glow = !calm && step >= ANN.glow;
-  annEl.className = 's' + step + (calm ? ' calm' : '') + (glow ? ' glow' : '');
+  annEl.className = 's' + step + (calm ? ' calm' : '') + (glow ? ' glow' : '') + (key ? ' ' + key.replace('.', '-') : '');
   annFit();
   stamps.length = 0; // one word on screen: a streak stamp already up makes way
   stampOut = null;
@@ -6745,8 +6788,28 @@ function annBurst(step) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, Math.PI * 2),
       sp = rand(160, 420);
-    parts.push({ x: P.x, y: P.y - P.Rs * 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: rand(3, 6), t: 0, T: rand(0.5, 0.9), c: ANN_SPR[i % ANN_SPR.length] });
+    parts.push({
+      x: P.x,
+      y: P.y - P.Rs * 0.4,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 120,
+      r: rand(3, 6),
+      t: 0,
+      T: rand(0.5, 0.9),
+      c: ANN_SPR[i % ANN_SPR.length],
+    });
   }
+}
+const REC_MIN = 60; // a record lower than this (the first runs) is beaten without a word
+function annRecord() {
+  // the run's peak passes the record of its mode: once a run, the big word in gold with its fountain, never a slow-down.
+  // A swallow's word already up goes first: this is asked again on the HUD's next quarter second
+  if (!runActive || run.recShown || run.cheated || !player || !player.alive || player.cheated || ann.step) return;
+  const prev = mode === 't3' ? best3 : mode === 'daily' ? run.dayPrev : best;
+  if (prev < REC_MIN || Math.max(run.max, player.mass) <= prev) return;
+  run.recShown = true;
+  annShow(4, 'ann.rec');
+  haptic(30);
 }
 addEventListener('resize', () => ann.step && annFit()); // a phone turned mid-word: refit it to the new screen
 function annHide() {
@@ -7313,6 +7376,7 @@ function showOver() {
   $('sTimeL').textContent = t(t3 ? 'st.deaths' : 'st.time');
   $('overMis').innerHTML = missionRows();
   renderSweet(mode, score);
+  lvlShow(run.lvl);
   renderAlbumLine();
   const streak = daily ? dailyStreak(run.day) : 0;
   bestEl.textContent = run.cheated
@@ -7488,6 +7552,7 @@ function updateHUD(dt) {
   hudT = 0.25;
   if (player && player.alive && state === 'play') {
     mission('mass', player.mass, true);
+    annRecord();
     mission('time', time - player.stats.t0, true);
   }
   const tl = Math.ceil(timeLeft);
@@ -7894,6 +7959,113 @@ function renderFx() {
   }
 }
 
+// ---------- the candy's level: experience from every clean run, a rank every few levels, a little sugar per level-up ----------
+// A run's experience (runXp) comes from what the run did: the root of its peak mass, its bites, its swallows whole, its
+// finished missions and a win. Runs with cheats give none. The level is worked out from the total (kus.lvl), so a save
+// holds one number. A level-up pays LVL.sugar through the ledger, at the end of the run, in the same turn as the run's own
+// payout; docs/sugar.md has the measurement this pace was priced with.
+const LVL = {
+  base: 100, // experience from level 1 to 2
+  step: 40, // each next level wants this much more
+  sugar: [20, 5], // a level-up to level L pays sugar[0] + sugar[1] * L; a new rank pays it twice
+  ranks: [1, 4, 8, 12, 17, 23, 30, 40, 55], // the first level of each rank (rank.0 … rank.8 in STR)
+  delay: 450, // ms after the end card shows before the bar starts to fill
+};
+let lvlXp = Math.max(0, save.int('kus.lvl'));
+const lvlNeed = (L) => LVL.base + LVL.step * (L - 1);
+function lvlOf(x) {
+  // { L: the level, x: experience inside it, need: experience the level takes } for a total
+  let L = 1;
+  while (x >= lvlNeed(L) && L < 999) x -= lvlNeed(L++);
+  return { L, x, need: lvlNeed(L) };
+}
+const rankOf = (L) => {
+  let r = 0;
+  while (r + 1 < LVL.ranks.length && L >= LVL.ranks[r + 1]) r++;
+  return r;
+};
+const rankName = (L) => t('rank.' + rankOf(L));
+const lvlSugar = (L) => (LVL.sugar[0] + LVL.sugar[1] * L) * (LVL.ranks.indexOf(L) > 0 ? 2 : 1);
+function runXp(r) {
+  if (r.cheated) return 0;
+  return Math.round(Math.sqrt(r.max) * 3 + r.bites * 0.5 + r.kills * 4 + r.mis.length * 15 + (r.won ? 40 : 0));
+}
+function lvlGain(n) {
+  // add a run's experience; the level-ups' sugar goes to the bank. Returns what the end card animates
+  const x0 = lvlXp,
+    a = lvlOf(x0);
+  lvlXp += n;
+  save.set('kus.lvl', String(lvlXp));
+  const b = lvlOf(lvlXp);
+  let paid = 0;
+  for (let L = a.L + 1; L <= b.L; L++) paid += lvlSugar(L);
+  if (paid) ledgerAdd(paid);
+  return { x0, n, from: a.L, to: b.L, sugar: paid, rank: rankOf(b.L) > rankOf(a.L) };
+}
+// ---- the menu's chip: the level in a ring that fills with the experience inside it ----
+const lvlChipEl = $('lvlChip');
+function lvlChip() {
+  const s = lvlOf(lvlXp),
+    p = Math.round((360 * s.x) / s.need);
+  lvlChipEl.firstChild.textContent = s.L;
+  lvlChipEl.style.background = `conic-gradient(#ff5d8f ${p}deg, #ead2b9 ${p}deg)`;
+  const a = t('lvl.a', s.L, rankName(s.L), s.x, s.need);
+  lvlChipEl.setAttribute('aria-label', a);
+  lvlChipEl.title = a;
+}
+// ---- the end card's row: the bar fills from the old total to the new one, and pops at every level on the way ----
+const lvlEl = $('lvl');
+let lvlRaf = 0;
+function lvlPaint(x, g, upTo) {
+  const s = lvlOf(x);
+  $('lvlN').textContent = s.L;
+  $('lvlFill').style.width = ((100 * s.x) / s.need).toFixed(1) + '%';
+  $('lvlName').textContent = upTo
+    ? g.rank && upTo === g.to
+      ? t('lvl.rank', rankName(upTo), g.sugar)
+      : t('lvl.up', upTo, g.sugar)
+    : t('lvl.name', s.L, rankName(s.L));
+  return s.L;
+}
+function lvlShow(g) {
+  // g: lvlGain's answer, or null for a run that gave no experience
+  cancelAnimationFrame(lvlRaf);
+  lvlEl.classList.remove('up');
+  lvlEl.classList.toggle('hidden', !g);
+  if (!g) return;
+  $('lvlXp').textContent = t('lvl.xp', g.n);
+  const x1 = g.x0 + g.n,
+    ups = g.to - g.from;
+  if (calm) {
+    lvlPaint(x1, g, ups ? g.to : 0);
+    lvlEl.classList.toggle('up', ups > 0);
+    return;
+  }
+  lvlPaint(g.x0, g, 0);
+  const dur = clamp(700 + 450 * ups, 700, 2400),
+    t0 = performance.now() + LVL.delay;
+  let shown = g.from;
+  const step = () => {
+    if (overEl.classList.contains('hidden')) return; // the card went away: the bar stops where it is
+    const k = clamp((performance.now() - t0) / dur, 0, 1),
+      e = 1 - (1 - k) * (1 - k) * (1 - k),
+      L = lvlPaint(g.x0 + g.n * e, g, shown > g.from ? shown : 0);
+    if (L > shown) {
+      // a level-up on the way: the badge pops, a bell rings a note higher each time, the hand feels it
+      shown = L;
+      lvlPaint(g.x0 + g.n * e, g, shown);
+      lvlEl.classList.remove('up');
+      void lvlEl.offsetWidth; // restart the pop from its first frame
+      lvlEl.classList.add('up');
+      Sfx.ding(Math.min(6, 1 + L - g.from));
+      if (L === g.to) Sfx.power();
+      haptic(L === g.to ? 25 : 10);
+    }
+    if (k < 1) lvlRaf = requestAnimationFrame(step);
+  };
+  lvlRaf = requestAnimationFrame(step);
+}
+
 // ---------- the run lifecycle: a run starts, a shift starts, a life starts or ends, the run ends with its payout (see GLOSSARY.md) ----------
 function runRecord(t0, lap) {
   // a run's own record: totals across its lives, its missions, its twist of the day, its win and its payout
@@ -7920,6 +8092,8 @@ function runRecord(t0, lap) {
     rerolled: false,
     got: 0,
     froze: false,
+    lvl: null,
+    recShown: false,
   };
 }
 function runStart() {
@@ -8040,6 +8214,7 @@ function runEnd() {
   }
   run.got = ledgerClose();
   run.chest = run.got > 0;
+  run.lvl = run.cheated ? null : lvlGain(runXp(run)); // the level-ups' sugar goes to the bank after the payout, in the same turn
   if (!run.cheated) {
     // a mission that made no headway in this whole run (deaths inside it count once) makes way after MIS_IDLE runs
     for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
@@ -11653,6 +11828,7 @@ function renderBank(msg) {
   // the sugar balance; a message replaces it for a few seconds
   clearTimeout(bankT);
   bankEl.textContent = msg || t('bank', sugar);
+  lvlChip();
   if (msg) bankT = setTimeout(() => renderBank(), 3200);
 }
 const boxOf = (slot) => $(slot === 'hat' ? 'hats' : slot === 'skin' ? 'skins' : slot);
@@ -11757,6 +11933,16 @@ function renderSkins() {
     return `<button type="button" role="radio" aria-checked="${id === chosenSkin}" aria-label="${name}${why}" title="${name}${why}" data-s="${id}" data-slot="skin" data-id="${id}"${lock ? ' class="lock"' : ''}><canvas width="92" height="92"></canvas>${lock ? priceTag('skin', id) : ''}</button>`;
   }).join('');
   renderSecs();
+  skinsPainted = false;
+  const sec = skinsEl.closest('.sec');
+  if (!sec || sec.classList.contains('open')) paintSkins();
+}
+// The previews are painted when their section is open: painting every pattern's tile (the whole-body ones at 512 with
+// soft shadows) took about 0.7 s of a slow phone's start for a section that opens folded
+let skinsPainted = false;
+function paintSkins() {
+  if (skinsPainted) return;
+  skinsPainted = true;
   const pal = PALS[chosen];
   for (const btn of skinsEl.children) {
     // a little candy in the chosen flavour wearing each pattern
@@ -11845,6 +12031,7 @@ secsEl.addEventListener('click', (e) => {
     s.classList.toggle('open', open && s === sec);
     s.firstElementChild.setAttribute('aria-expanded', String(open && s === sec));
   }
+  if (open && sec.contains(skinsEl)) paintSkins();
   if (open) {
     // bring the opened section into view above the Play block; sideways the sections scroll on their own
     const box = getComputedStyle(secsEl).overflowY === 'auto' ? secsEl : menuCard,
@@ -13708,6 +13895,21 @@ window.__kus = {
   toMenu,
   die: runDeath, // tests: a death without staging a bite
   ANN,
+  // the candy's level (10-level) and the record's word (10-announce)
+  LVL,
+  lvlOf,
+  lvlGain,
+  runXp,
+  lvlSugar,
+  rankOf,
+  get lvlXp() {
+    return lvlXp;
+  },
+  set lvlXp(v) {
+    lvlXp = v;
+  },
+  annRecord,
+  REC_MIN,
   get ann() {
     return ann;
   },
@@ -13767,6 +13969,9 @@ window.__kus = {
   },
   setTimeLeft(v) {
     timeLeft = v;
+  },
+  setBest(v) {
+    best = v; // the free-play record the run compares against (read from kus.best at boot only)
   },
   stick,
   get touch() {

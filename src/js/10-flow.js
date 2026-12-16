@@ -347,6 +347,7 @@ function showOver() {
   $('sTimeL').textContent = t(t3 ? 'st.deaths' : 'st.time');
   $('overMis').innerHTML = missionRows();
   renderSweet(mode, score);
+  lvlShow(run.lvl);
   renderAlbumLine();
   const streak = daily ? dailyStreak(run.day) : 0;
   bestEl.textContent = run.cheated
@@ -522,6 +523,7 @@ function updateHUD(dt) {
   hudT = 0.25;
   if (player && player.alive && state === 'play') {
     mission('mass', player.mass, true);
+    annRecord();
     mission('time', time - player.stats.t0, true);
   }
   const tl = Math.ceil(timeLeft);

@@ -24,6 +24,8 @@ function runRecord(t0, lap) {
     rerolled: false,
     got: 0,
     froze: false,
+    lvl: null,
+    recShown: false,
   };
 }
 function runStart() {
@@ -144,6 +146,7 @@ function runEnd() {
   }
   run.got = ledgerClose();
   run.chest = run.got > 0;
+  run.lvl = run.cheated ? null : lvlGain(runXp(run)); // the level-ups' sugar goes to the bank after the payout, in the same turn
   if (!run.cheated) {
     // a mission that made no headway in this whole run (deaths inside it count once) makes way after MIS_IDLE runs
     for (const m of M.act) if (m.got < m.need) m.idle = m.got > (m.at | 0) ? 0 : (m.idle | 0) + 1;
