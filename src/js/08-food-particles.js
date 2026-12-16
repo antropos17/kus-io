@@ -41,6 +41,20 @@ function removeFood(i) {
   food[i] = food[food.length - 1];
   food.pop();
 }
+function foodReady(f, b) {
+  // a crumb is eaten only once it lies, and its owner waits a moment before eating its own drip
+  return !(f.kind && (f.delay > 0 || f.h > 0)) && !(f.owner === b && f.age < 1.5);
+}
+function eatFood(b, i) {
+  // the one way a candy takes food[i], by mouth or by tongue
+  const f = food[i];
+  b.mass += day === 'double' && !f.kind ? f.m * 2 : f.m;
+  if (b.isPlayer) {
+    Sfx.pop();
+    if (!f.kind) mission('food', 1);
+  }
+  removeFood(i);
+}
 function grant(b, type, px, py) {
   // px, py: where the bonus lay (the player's streak kicks the camera toward it and remembers it as the last spot)
   const d = PICK[type][1];
@@ -148,12 +162,7 @@ function updateFood(dt) {
       const d2 = dx * dx + dy * dy,
         er = b.Rs * 0.88 + 2;
       if (d2 < er * er) {
-        b.mass += day === 'double' && !f.kind ? f.m * 2 : f.m;
-        if (b.isPlayer) {
-          Sfx.pop();
-          if (!f.kind) mission('food', 1);
-        }
-        removeFood(i);
+        eatFood(b, i);
         break;
       }
       if (d2 < reach * reach) {

@@ -357,7 +357,9 @@ function lipClip(o, inside) {
   // clip to the chin side of o's top lip (or to the inside of its mouth): food slides under the top teeth
   const g = o._g;
   if (!g || o._gf !== frameNo || !o.alive) return;
+  const k = o.swell > 0.002 ? 1 + o.swell : 1; // the mouth was drawn inside the streak bite's swell: clip to where it is on screen
   ctx.translate(o.x, o.y);
+  ctx.scale(k, k);
   ctx.rotate(g.f);
   if (inside) ctx.clip(g.path);
   else {
@@ -373,6 +375,7 @@ function lipClip(o, inside) {
     ctx.clip(p);
   }
   ctx.rotate(-g.f);
+  ctx.scale(1 / k, 1 / k);
   ctx.translate(-o.x, -o.y);
 }
 function drawFace(b) {

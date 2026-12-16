@@ -4,8 +4,7 @@ const WORLD = 4000,
   BOT_TARGET = 24,
   START_MASS = 40,
   MIN_MASS = 6;
-const DASH_CD = 1.8,
-  MOUTH_W = 0.7;
+const DASH_CD = 1.8;
 const massToR = (m) => 5.6 * Math.sqrt(m);
 // bite grows with size, but slower for giants: big fights tear chunks instead of swallowing whole
 const biteOf = (m, dash) => (m <= 200 ? m * 0.15 : 30 + (m - 200) * 0.07) * (dash ? 1.6 : 1) + 1.5;

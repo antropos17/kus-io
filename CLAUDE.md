@@ -13,7 +13,7 @@ A browser game in the spirit of agar.io: soft candies bite pieces off each other
 ## Commands
 
 ```
-npm install        once: prettier and playwright-core
+npm install        once: the dev tools (prettier, eslint, playwright-core, the Capacitor CLI) and the app's Capacitor plugins
 npm run build      build index.html from src/
 npm test           build and run the tests in headless Chrome (needs an installed Chrome)
 npm run format     prettier over src/js, tools, tests
@@ -85,11 +85,11 @@ The game's own words (run, shift, life, clean run, bank, run pot, payout, missio
 | `10-streak` | the bite streak's juice (×N over the candy, fuses, stamps, sugar rush, the summary pill) and the runaway wrapper (`WRAP` in `02-tuning`) |
 | `10-flow` | missions and patterns, the menu's start of a game (`startGame`) and the way back (`toMenu`), the end card, `updateCamera`, `updateHUD`, the main `update` |
 | `10-run` | the run lifecycle (GLOSSARY.md): the record `runRecord`, a run starts (`runStart`), the next shift starts (`runShift`), a life starts (`runLife`) or ends (`runDeath`, `runTimeUp`), the run ends with its payout (`runEnd`, `runLeave` from the menu), and `runTick` (the timed clock, «Продолжить»'s delay, the 1.6 s comeback, the end card at 1.1 s) from `update` |
+| `10-continue` | «Продолжить» in a free run of the store builds: `CONT`, the mass journal (`contLog`, `contMass`), the window `#cont` with its real-time timer (`contShow`, `contYes`, `contNo`, `contFrame`); `runDeath` hands it the death when `contCan()` |
 | `10-hud` | the cream-pill HUD: the sugar pill (odometer, `sugarFly` cubes flying into it), the stage pill with jaws, the buff coins |
 | `11-draw-world` | the tray, `buildPath` (body outline), sprinkles, strands, wounds |
 | `12-draw-face` | mouth (`mouthGeo`, `drawMouthBack`, `drawMouthFront`), eyes, tongue, hats |
 | `13-draw-body` | bodies, pieces, labels, minimap, `render` |
-| `10-continue` | «Продолжить» in a free run of the store builds: `CONT`, the mass journal (`contLog`, `contMass`), the window `#cont` with its real-time timer (`contShow`, `contYes`, `contNo`, `contFrame`); `runDeath` hands it the death when `contCan()` |
 | `14-gamepad` | the Gamepad API read once a frame (`padPoll` from `frame`), pad mode `padMode`/`setPad` (body class `pad`, set in `04-state`). In a run the left stick feeds `stick` and the buttons `input`; on the screens the d-pad or stick moves the focus to the nearest button that way (`padRoot`, `padItems`, `padNav`, `padHome`), A presses it, B goes back, LB/RB step through the open items of a `.pr` row |
 | `14-input` | mouse, keyboard, joystick and buttons on phones, choosing flavour, pattern and hat in the menu, the folding menu sections (`renderSecs` writes what each head shows) |
 | `15-admin` | the admin panel with cheats |

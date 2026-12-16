@@ -75,13 +75,31 @@ function nativeBridge(cap) {
     for (const p of list) shown[p.identifier] = p;
     return list.map((p) => ({ id: p.identifier, price: p.priceString }));
   }
+  // the purchase result names the store's own order id, customer info names RevenueCat's id for the same purchase. buy() hands
+  // back the customer-info id of the new purchase when the result carries it, so credit() counts a purchase once whichever way
+  // it arrives (buy now, onPurchase now or after a restart)
+  function rcTx(r, id) {
+    const st = r && r.transaction,
+      at = st ? Date.parse(st.purchaseDate) : NaN;
+    let best = null,
+      bd = 120000;
+    for (const q of (r && r.customerInfo && r.customerInfo.nonSubscriptionTransactions) || []) {
+      if (q.productIdentifier !== id) continue;
+      if (st && q.transactionIdentifier === st.transactionIdentifier) return q.transactionIdentifier;
+      const d = Math.abs(Date.parse(q.purchaseDate) - at); // NaN when a date is missing: no match
+      if (d < bd) {
+        bd = d;
+        best = q.transactionIdentifier;
+      }
+    }
+    return best || (st && st.transactionIdentifier) || '';
+  }
   async function buy(id) {
     try {
       if (!shown[id]) await products([id]);
       if (!shown[id]) return { status: 'error' };
       const r = await Purchases.purchaseStoreProduct({ product: shown[id] });
-      const tx = r && r.transaction && r.transaction.transactionIdentifier;
-      return { status: 'ok', tx: tx || '' };
+      return { status: 'ok', tx: rcTx(r, id) };
     } catch (e) {
       const code = String((e && (e.code || (e.data && e.data.code))) || '');
       if (code === '1' || (e && (e.userCancelled || (e.data && e.data.userCancelled)))) return { status: 'cancel' };

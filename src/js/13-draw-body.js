@@ -1,9 +1,7 @@
 // ---------- drawing: bodies, pieces, labels, HUD on canvas, the frame ----------
 function innerR(b, a) {
   // radius of the body at angle a, including bite notches and the open mouth
-  let r = b.Rs * (1 - b.dentAt(a));
-  const mo = Math.max(0, Math.min(1, b.mouth));
-  return r;
+  return b.Rs * (1 - b.dentAt(a));
 }
 function drawPickups(x0, y0, x1, y1) {
   // bonus sweets lying on the tray
@@ -155,9 +153,7 @@ function drawBlob(b) {
     dark = b.darkUntil > time && !paused; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
   if (sw) {
     ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.scale(1 + b.swell, 1 + b.swell);
-    ctx.translate(-b.x, -b.y);
+    swellIn(b);
   }
   if (b.kind === 'hedgehog' && R * z > 5) drawSpikes(b);
   if (dark) ctx.fillStyle = '#2b1236';
@@ -235,7 +231,6 @@ function drawBlob(b) {
       }
     }
   }
-  const mo = Math.min(1, b.mouth);
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(1.4 / z, R * 0.05);
   ctx.strokeStyle = dark ? '#fff1dc' : pal.rim;
@@ -281,6 +276,12 @@ function drawBlob(b) {
     }
   }
   if (sw) ctx.restore();
+}
+function swellIn(b) {
+  // the streak bite's draw-time swell around the candy's centre (the caller saves and restores)
+  ctx.translate(b.x, b.y);
+  ctx.scale(1 + b.swell, 1 + b.swell);
+  ctx.translate(-b.x, -b.y);
 }
 function drawChunk(c) {
   const r = c.r;
@@ -700,7 +701,17 @@ function render() {
   }
   for (const g of gulps) drawGulp(g);
   for (const c of chunks) drawChunk(c);
-  for (const b of vis) if (b._food && b._g && b._gf === frameNo) drawMouthFront(b, b._g);
+  for (const b of vis)
+    if (b._food && b._g && b._gf === frameNo) {
+      // the top lip over the held food, swollen with the rest of the face
+      const sw = b.swell > 0.002;
+      if (sw) {
+        ctx.save();
+        swellIn(b);
+      }
+      drawMouthFront(b, b._g);
+      if (sw) ctx.restore();
+    }
   for (const b of vis) if (b.tongue) drawTongue(b);
   for (const b of blobs) if (b.tongue && !vis.includes(b)) drawTongue(b);
   if (airCrumbs.length) drawAirCrumbs(x0, y0, x1, y1);

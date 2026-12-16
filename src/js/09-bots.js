@@ -232,7 +232,7 @@ function botSteer(b, dt) {
     const o = ai.prey,
       da = flank(b, o, o.face + Math.PI, o.Rs * 0.3);
     if (da < 0.5 && da > -0.5) lunge(b, o, dt, 3);
-  } else if (sm && ai.mode === 'pack' && ai.pack) {
+  } else if (sm && ai.mode === 'pack' && ai.pack && ai.pack.tgt.alive) {
     const P = ai.pack,
       T = P.tgt;
     flank(b, T, T.face + Math.PI + ai.slot, P.go ? T.Rs * 0.3 : T.Rs + b.Rs + 110);

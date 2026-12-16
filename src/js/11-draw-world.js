@@ -68,18 +68,30 @@ function ensurePattern() {
 let tileSrc = null,
   bgTile = null,
   bgPat = null,
-  bgT = 0;
+  bgT = 0,
+  bgWant = 0, // the segment size the zoom asks for, and since when
+  bgWantAt = 0,
+  bgM = null;
 function drawTray(gx0, gy0, gx1, gy1, z, ox, oy) {
   // the chocolate tray under everything
   const s = z * DPR,
     T = Math.max(6, Math.round(192 * s)); // one chocolate segment, in whole device pixels
-  if (T !== bgT) {
-    // zoom changed enough: rescale the segment once, then every frame is a plain copy
+  if (T !== bgWant) {
+    bgWant = T;
+    bgWantAt = performance.now();
+  }
+  // the zoom changed: rescale the segment once, then every frame is a plain copy. While the zoom is on the move (a bite's kick)
+  // the old segment is stretched by the pattern's own transform, and rebuilt only once the zoom rests or strays far
+  if (T !== bgT && (!bgPat || !bgPat.setTransform || Math.abs(T - bgT) > bgT * 0.12 || performance.now() - bgWantAt > 250)) {
     if (!bgTile) bgTile = document.createElement('canvas');
     bgTile.width = bgTile.height = T;
     bgTile.getContext('2d').drawImage(tileSrc, 0, 0, T, T);
     bgPat = ctx.createPattern(bgTile, 'repeat');
     bgT = T;
+  } else if (bgPat.setTransform) {
+    if (!bgM) bgM = new DOMMatrix();
+    bgM.a = bgM.d = T / bgT;
+    bgPat.setTransform(bgM);
   }
   const X0 = Math.round((gx0 * z + ox) * DPR),
     Y0 = Math.round((gy0 * z + oy) * DPR),

@@ -9,7 +9,6 @@ const menuEl = $('menu'),
   feedEl = $('feed'),
   lbEl = $('lb');
 const dodgeEl = $('dodge'),
-  hatsEl = $('hats'),
   recEl = $('rec');
 const dashEl = $('dash'),
   muteEl = $('mute'),

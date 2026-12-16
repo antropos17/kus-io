@@ -469,6 +469,8 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #pause h2.dead{margin-bottom:10px}
 #resume{margin-top:16px}
 #mute{position:fixed;right:14px;bottom:162px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:var(--cream);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.4);padding:0}
+body:not(.playing) #mute{z-index:6} /* over the menu (.ov is 5), whose card keeps clear of it */
+#album,#shop,#cont,#adm,#over{z-index:7} /* the other windows reach the corner on a phone and cover it, as the pause card does */
 #mute svg{width:22px;height:22px}
 #mute .off,#mute.muted .on{display:none}
 #mute.muted .off{display:inline}
@@ -1927,8 +1929,7 @@ const WORLD = 4000,
   BOT_TARGET = 24,
   START_MASS = 40,
   MIN_MASS = 6;
-const DASH_CD = 1.8,
-  MOUTH_W = 0.7;
+const DASH_CD = 1.8;
 const massToR = (m) => 5.6 * Math.sqrt(m);
 // bite grows with size, but slower for giants: big fights tear chunks instead of swallowing whole
 const biteOf = (m, dash) => (m <= 200 ? m * 0.15 : 30 + (m - 200) * 0.07) * (dash ? 1.6 : 1) + 1.5;
@@ -2845,7 +2846,6 @@ const menuEl = $('menu'),
   feedEl = $('feed'),
   lbEl = $('lb');
 const dodgeEl = $('dodge'),
-  hatsEl = $('hats'),
   recEl = $('rec');
 const dashEl = $('dash'),
   muteEl = $('mute'),
@@ -3567,7 +3567,9 @@ class Blob {
     this.sqV = 0;
     this.sqA = 0;
     this.rip = null;
-    this.bumpAt = -9; // jelly wobble of the whole body, and the ripple a bite sends round it this.blinkT = rand(1, 5); this.blink = 0;
+    this.bumpAt = -9; // jelly wobble of the whole body, and the ripple a bite sends round it
+    this.blinkT = rand(1, 5);
+    this.blink = 0;
     this.mouth = 0;
     this.mouthV = 0;
     this.mouthWant = 0;
@@ -4177,10 +4179,11 @@ class Strand {
     if (this.dead) return;
     this.t += dt;
     const P = this.p,
-      last = this.N - 1;
+      last = this.N - 1,
+      damp = Math.pow(0.84, dt * 60); // 0.84 a frame at 60 fps, the same sway at any frame rate
     for (const q of P) {
-      const vx = (q.x - q.ox) * 0.84,
-        vy = (q.y - q.oy) * 0.84;
+      const vx = (q.x - q.ox) * damp,
+        vy = (q.y - q.oy) * damp;
       q.ox = q.x;
       q.oy = q.y;
       q.x += vx;
@@ -4230,7 +4233,7 @@ class Strand {
       let total = 0;
       for (let i = 0; i < last; i++) total += hyp(P[i + 1].x - P[i].x, P[i + 1].y - P[i].y);
       const per = total / last;
-      this.seg += (per - this.seg) * (per > this.seg ? 0.6 : 0.12); // taffy yields instead of snapping at once
+      this.seg += (per - this.seg) * (1 - Math.pow(per > this.seg ? 0.4 : 0.88, dt * 60)); // taffy yields instead of snapping at once (0.6 and 0.12 a frame at 60 fps)
       this.w = Math.sqrt(this.vol / Math.max(total, 1)); // same volume, longer string = thinner
       if (this.w < this.w0 * 0.34 || this.t > this.maxT || this.chunk.state !== 'held' || this.chunk.dead || !this.src.alive) this.snap();
       else {
@@ -4715,6 +4718,7 @@ function swallowWhole(A, B) {
     floatText(A.x, A.y - A.Rs - 30 / cam.z, (A.combo > 1 ? '+' : t('float.yum') + '+') + Math.round(gain), '#ffd23f', 28); // in a streak its stamps do the talking
     Sfx.gulp(1);
     cam.shake = Math.max(cam.shake, 7);
+    cam.sa = Math.atan2(B.y - A.y, B.x - A.x); // a gulp tugs the camera toward the swallowed candy
     if (!calm && !B.boss) {
       slowT = slowLen = 0.4;
       slowDip = 0.32;
@@ -4725,6 +4729,7 @@ function swallowWhole(A, B) {
     Sfx.hurt();
     flashT = 0.5;
     cam.shake = 12;
+    cam.sa = Math.atan2(B.y - A.y, B.x - A.x); // the player is knocked away from the candy that ate it
     runDeath(A);
   } else if (state === 'play') {
     const v = hearVol(B.x, B.y) * 0.5;
@@ -4796,14 +4801,11 @@ function updateTongue(b, dt) {
       const f = food[i],
         dx = f.x - T.tx,
         dy = f.y - T.ty;
-      if (dx * dx + dy * dy < 400 && !(f.kind && f.delay > 0)) {
-        b.mass += f.m;
-        removeFood(i);
-        if (b.isPlayer) Sfx.pop();
-      }
+      if (dx * dx + dy * dy < 400 && foodReady(f, b)) eatFood(b, i);
     }
     for (const o of blobs) {
       if (o === b || !o.alive || o.spawnT > 0 || o.safe || (b.ai && o.isPlayer && CHEAT.peace)) continue;
+      if (!b.isPlayer && (o.boss || o.tame)) continue; // the boss and the newcomer's snack are the player's alone
       const dx = T.tx - o.x,
         dy = T.ty - o.y,
         a = Math.atan2(dy, dx);
@@ -5379,6 +5381,20 @@ function removeFood(i) {
   food[i] = food[food.length - 1];
   food.pop();
 }
+function foodReady(f, b) {
+  // a crumb is eaten only once it lies, and its owner waits a moment before eating its own drip
+  return !(f.kind && (f.delay > 0 || f.h > 0)) && !(f.owner === b && f.age < 1.5);
+}
+function eatFood(b, i) {
+  // the one way a candy takes food[i], by mouth or by tongue
+  const f = food[i];
+  b.mass += day === 'double' && !f.kind ? f.m * 2 : f.m;
+  if (b.isPlayer) {
+    Sfx.pop();
+    if (!f.kind) mission('food', 1);
+  }
+  removeFood(i);
+}
 function grant(b, type, px, py) {
   // px, py: where the bonus lay (the player's streak kicks the camera toward it and remembers it as the last spot)
   const d = PICK[type][1];
@@ -5486,12 +5502,7 @@ function updateFood(dt) {
       const d2 = dx * dx + dy * dy,
         er = b.Rs * 0.88 + 2;
       if (d2 < er * er) {
-        b.mass += day === 'double' && !f.kind ? f.m * 2 : f.m;
-        if (b.isPlayer) {
-          Sfx.pop();
-          if (!f.kind) mission('food', 1);
-        }
-        removeFood(i);
+        eatFood(b, i);
         break;
       }
       if (d2 < reach * reach) {
@@ -5835,7 +5846,7 @@ function botSteer(b, dt) {
     const o = ai.prey,
       da = flank(b, o, o.face + Math.PI, o.Rs * 0.3);
     if (da < 0.5 && da > -0.5) lunge(b, o, dt, 3);
-  } else if (sm && ai.mode === 'pack' && ai.pack) {
+  } else if (sm && ai.mode === 'pack' && ai.pack && ai.pack.tgt.alive) {
     const P = ai.pack,
       T = P.tgt;
     flank(b, T, T.face + Math.PI + ai.slot, P.go ? T.Rs * 0.3 : T.Rs + b.Rs + 110);
@@ -6471,12 +6482,11 @@ else {
 const need = (s) => NEED[s.tier];
 const hasSticker = (s) => (album.c[s.id] || 0) >= need(s) || albumOld.includes(s.id);
 const albumCount = () => STICKERS.filter(hasSticker).length;
-const rowOf = (rid) => ALBUM_ROWS.find((r) => r[0] === rid);
 const rowMissing = (rid) => STICKERS.filter((s) => s.row === rid && !hasSticker(s));
 
 function albumEat(B) {
   // the player has swallowed B whole
-  if (!runActive || !player || player.cheated) return;
+  if (!runActive || !player || player.cheated || run.cheated) return;
   const s = STICKERS.find((x) => x.take(B));
   if (!s) return;
   const had = hasSticker(s);
@@ -6666,7 +6676,7 @@ const annEl = $('announce'),
   annWord = annEl.querySelector('b');
 function annSwallow(B) {
   // called from swallowWhole for the player's own swallow, before the streak's stamp; true when it brought a word
-  if (B.boss) return annReset(), false; // the Big Cake has its own win arc: it does not count and ends the chain
+  if (B.boss) return (annReset(), false); // the Big Cake has its own win arc: it does not count and ends the chain
   ann.n = time - ann.at <= ANN.win ? ann.n + 1 : 1;
   ann.at = time;
   if (ann.n < 2) return false;
@@ -6745,7 +6755,16 @@ function annBurst(step) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, Math.PI * 2),
       sp = rand(160, 420);
-    parts.push({ x: P.x, y: P.y - P.Rs * 0.4, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 120, r: rand(3, 6), t: 0, T: rand(0.5, 0.9), c: ANN_SPR[i % ANN_SPR.length] });
+    parts.push({
+      x: P.x,
+      y: P.y - P.Rs * 0.4,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 120,
+      r: rand(3, 6),
+      t: 0,
+      T: rand(0.5, 0.9),
+      c: ANN_SPR[i % ANN_SPR.length],
+    });
   }
 }
 addEventListener('resize', () => ann.step && annFit()); // a phone turned mid-word: refit it to the new screen
@@ -7033,7 +7052,7 @@ function rollMissions() {
   }
 }
 function mission(type, n, absolute) {
-  if (!runActive || !player || player.cheated) return;
+  if (!runActive || !player || player.cheated || run.cheated) return;
   if (!absolute && SUGAR[type]) earn(n * SUGAR[type] * (type === 'bites' ? Math.min(player.combo || 1, 5) : 1)); // a streak sweetens every bite
   for (const m of M.act) {
     if (m.type !== type || m.got >= m.need) continue;
@@ -7204,8 +7223,7 @@ function startGame() {
   if (state === 'won') return secondShift(); // the win screen's main button carries on
   if (state === 'play' || (state === 'dead' && overEl.classList.contains('hidden'))) return;
   Sfx.init();
-  const typed = (nick.value || '').trim().slice(0, 14),
-    name = typed || t('defName');
+  const typed = (nick.value || '').trim().slice(0, 14);
   save.set('kus.name', typed); // the default is never saved: it follows the language
   save.set('kus.color', String(chosen));
   save.set('kus.hat', chosenHat);
@@ -7438,7 +7456,8 @@ function updateCamera(dt) {
   if (calm) flashT = 0;
 }
 
-let hudT = 0,
+let topAt = 0, // game time of the last HUD refresh, for the «lead the board» mission
+  hudT = 0,
   lastDashPct = -1,
   lastDodgePct = -1,
   lastLb = '',
@@ -7510,9 +7529,10 @@ function updateHUD(dt) {
   leader = list.length > 1 ? list[0] : null;
   if (player && player.alive && state === 'play') {
     if (leader === player) {
-      mission('top', 0.25);
+      mission('top', clamp(time - topAt, 0, 0.25)); // the time that passed: a HUD refreshed early (pause, a tap on the board) adds no more
       if (was !== player) addFeed(t('feed.leader'), 5200);
     }
+    topAt = time;
     const view = (Math.max(W, H) / cam.z) * 0.5; // explain each new thing the first time it comes into view
     const hint = (key, html) => {
       if (seen[key]) return;
@@ -9177,18 +9197,30 @@ function ensurePattern() {
 let tileSrc = null,
   bgTile = null,
   bgPat = null,
-  bgT = 0;
+  bgT = 0,
+  bgWant = 0, // the segment size the zoom asks for, and since when
+  bgWantAt = 0,
+  bgM = null;
 function drawTray(gx0, gy0, gx1, gy1, z, ox, oy) {
   // the chocolate tray under everything
   const s = z * DPR,
     T = Math.max(6, Math.round(192 * s)); // one chocolate segment, in whole device pixels
-  if (T !== bgT) {
-    // zoom changed enough: rescale the segment once, then every frame is a plain copy
+  if (T !== bgWant) {
+    bgWant = T;
+    bgWantAt = performance.now();
+  }
+  // the zoom changed: rescale the segment once, then every frame is a plain copy. While the zoom is on the move (a bite's kick)
+  // the old segment is stretched by the pattern's own transform, and rebuilt only once the zoom rests or strays far
+  if (T !== bgT && (!bgPat || !bgPat.setTransform || Math.abs(T - bgT) > bgT * 0.12 || performance.now() - bgWantAt > 250)) {
     if (!bgTile) bgTile = document.createElement('canvas');
     bgTile.width = bgTile.height = T;
     bgTile.getContext('2d').drawImage(tileSrc, 0, 0, T, T);
     bgPat = ctx.createPattern(bgTile, 'repeat');
     bgT = T;
+  } else if (bgPat.setTransform) {
+    if (!bgM) bgM = new DOMMatrix();
+    bgM.a = bgM.d = T / bgT;
+    bgPat.setTransform(bgM);
   }
   const X0 = Math.round((gx0 * z + ox) * DPR),
     Y0 = Math.round((gy0 * z + oy) * DPR),
@@ -9758,7 +9790,9 @@ function lipClip(o, inside) {
   // clip to the chin side of o's top lip (or to the inside of its mouth): food slides under the top teeth
   const g = o._g;
   if (!g || o._gf !== frameNo || !o.alive) return;
+  const k = o.swell > 0.002 ? 1 + o.swell : 1; // the mouth was drawn inside the streak bite's swell: clip to where it is on screen
   ctx.translate(o.x, o.y);
+  ctx.scale(k, k);
   ctx.rotate(g.f);
   if (inside) ctx.clip(g.path);
   else {
@@ -9774,6 +9808,7 @@ function lipClip(o, inside) {
     ctx.clip(p);
   }
   ctx.rotate(-g.f);
+  ctx.scale(1 / k, 1 / k);
   ctx.translate(-o.x, -o.y);
 }
 function drawFace(b) {
@@ -10435,9 +10470,7 @@ const HAT_PAINT = {
 // ---------- drawing: bodies, pieces, labels, HUD on canvas, the frame ----------
 function innerR(b, a) {
   // radius of the body at angle a, including bite notches and the open mouth
-  let r = b.Rs * (1 - b.dentAt(a));
-  const mo = Math.max(0, Math.min(1, b.mouth));
-  return r;
+  return b.Rs * (1 - b.dentAt(a));
 }
 function drawPickups(x0, y0, x1, y1) {
   // bonus sweets lying on the tray
@@ -10589,9 +10622,7 @@ function drawBlob(b) {
     dark = b.darkUntil > time && !paused; // the sakuga blink of a ×3+ bite (08-bite-fx): a plum silhouette, the face stays on top
   if (sw) {
     ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.scale(1 + b.swell, 1 + b.swell);
-    ctx.translate(-b.x, -b.y);
+    swellIn(b);
   }
   if (b.kind === 'hedgehog' && R * z > 5) drawSpikes(b);
   if (dark) ctx.fillStyle = '#2b1236';
@@ -10669,7 +10700,6 @@ function drawBlob(b) {
       }
     }
   }
-  const mo = Math.min(1, b.mouth);
   ctx.lineJoin = 'round';
   ctx.lineWidth = Math.max(1.4 / z, R * 0.05);
   ctx.strokeStyle = dark ? '#fff1dc' : pal.rim;
@@ -10715,6 +10745,12 @@ function drawBlob(b) {
     }
   }
   if (sw) ctx.restore();
+}
+function swellIn(b) {
+  // the streak bite's draw-time swell around the candy's centre (the caller saves and restores)
+  ctx.translate(b.x, b.y);
+  ctx.scale(1 + b.swell, 1 + b.swell);
+  ctx.translate(-b.x, -b.y);
 }
 function drawChunk(c) {
   const r = c.r;
@@ -11134,7 +11170,17 @@ function render() {
   }
   for (const g of gulps) drawGulp(g);
   for (const c of chunks) drawChunk(c);
-  for (const b of vis) if (b._food && b._g && b._gf === frameNo) drawMouthFront(b, b._g);
+  for (const b of vis)
+    if (b._food && b._g && b._gf === frameNo) {
+      // the top lip over the held food, swollen with the rest of the face
+      const sw = b.swell > 0.002;
+      if (sw) {
+        ctx.save();
+        swellIn(b);
+      }
+      drawMouthFront(b, b._g);
+      if (sw) ctx.restore();
+    }
   for (const b of vis) if (b.tongue) drawTongue(b);
   for (const b of blobs) if (b.tongue && !vis.includes(b)) drawTongue(b);
   if (airCrumbs.length) drawAirCrumbs(x0, y0, x1, y1);
@@ -12083,8 +12129,8 @@ admS.addEventListener('click', (e) => {
 admA.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t || !player || !player.alive) return;
+  player.cheated = true; // before the action: a swallow it makes must not count for the album or the missions
   ACTIONS[+t.dataset.i][1](player);
-  player.cheated = true;
   if (blobs.some((b) => !b.alive)) blobs = blobs.filter((b) => b.alive);
   render();
   t.animate && t.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], 160);
@@ -12168,13 +12214,31 @@ function nativeBridge(cap) {
     for (const p of list) shown[p.identifier] = p;
     return list.map((p) => ({ id: p.identifier, price: p.priceString }));
   }
+  // the purchase result names the store's own order id, customer info names RevenueCat's id for the same purchase. buy() hands
+  // back the customer-info id of the new purchase when the result carries it, so credit() counts a purchase once whichever way
+  // it arrives (buy now, onPurchase now or after a restart)
+  function rcTx(r, id) {
+    const st = r && r.transaction,
+      at = st ? Date.parse(st.purchaseDate) : NaN;
+    let best = null,
+      bd = 120000;
+    for (const q of (r && r.customerInfo && r.customerInfo.nonSubscriptionTransactions) || []) {
+      if (q.productIdentifier !== id) continue;
+      if (st && q.transactionIdentifier === st.transactionIdentifier) return q.transactionIdentifier;
+      const d = Math.abs(Date.parse(q.purchaseDate) - at); // NaN when a date is missing: no match
+      if (d < bd) {
+        bd = d;
+        best = q.transactionIdentifier;
+      }
+    }
+    return best || (st && st.transactionIdentifier) || '';
+  }
   async function buy(id) {
     try {
       if (!shown[id]) await products([id]);
       if (!shown[id]) return { status: 'error' };
       const r = await Purchases.purchaseStoreProduct({ product: shown[id] });
-      const tx = r && r.transaction && r.transaction.transactionIdentifier;
-      return { status: 'ok', tx: tx || '' };
+      return { status: 'ok', tx: rcTx(r, id) };
     } catch (e) {
       const code = String((e && (e.code || (e.data && e.data.code))) || '');
       if (code === '1' || (e && (e.userCancelled || (e.data && e.data.userCancelled)))) return { status: 'cancel' };
@@ -12243,6 +12307,7 @@ function shopBank() {
 }
 function renderAd() {
   const left = adsLeft();
+  adBtn.classList.toggle('hidden', !NATIVE || !NATIVE.ad); // a bridge with packs but no ads shows no ad button
   adBtn.disabled = adBusy || !left;
   adBtn.textContent = adBusy ? t('ad.wait') : left ? t('ad.btn', AD_SUGAR, left, AD_DAY) : t('ad.none');
 }
@@ -13320,11 +13385,15 @@ const tick = new Float32Array(15).fill(1 / 60),
 let tickI = 0,
   fp = 1 / 60,
   liteLod = -1,
+  capAt = 0, // «Не больше 60 кадров»: the time the next frame is due
   drawnAt = -1e9; // when the canvas was last drawn
 function frame(now) {
-  // «Не больше 60 кадров»: on a faster display (120 Hz, 144 Hz) the ticks that come too soon are skipped whole. Movement goes
-  // by dt, so the game plays the same; the phone does half the work
-  if (SET.cap && now - last < 1000 / 60 - 4) return requestAnimationFrame(frame);
+  // «Не больше 60 кадров»: on a faster display (90, 120, 144 Hz) the ticks that come before the next 1/60 s slot are skipped whole,
+  // so 60 frames a second come out on average at any rate. Movement goes by dt, so the game plays the same; the phone does less work
+  if (SET.cap) {
+    if (now < capAt - 2) return requestAnimationFrame(frame);
+    capAt = Math.max(capAt + 1000 / 60, now);
+  }
   const raw = (now - last) / 1000;
   last = now;
   if (!paused) adapt(raw); // a pause says nothing about the cost of a frame of play
@@ -13363,7 +13432,7 @@ function frame(now) {
   drawnAt = now;
   render();
   const wk = performance.now() - w0;
-  workAcc += wk;
+  if (!paused) workAcc += wk; // a pause's redraws would inflate the next window of play that adapt() measures
   if (SET.fps) {
     // frames a second, the worst gap between two frames, our own work per frame, detail level
     fpsN++;
@@ -13616,7 +13685,6 @@ window.__kus = {
   rollMissions,
   renderMissions,
   misReward,
-  die: runDeath,
   cont,
   CONT,
   contShow,
@@ -13671,9 +13739,6 @@ window.__kus = {
   },
   set chosenTray(v) {
     setTray(v);
-  },
-  get parts() {
-    return parts;
   },
   renderPick,
   get own() {
@@ -13768,7 +13833,6 @@ window.__kus = {
   setTimeLeft(v) {
     timeLeft = v;
   },
-  stick,
   get touch() {
     return touchMode;
   },

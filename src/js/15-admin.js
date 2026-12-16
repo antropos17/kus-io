@@ -201,8 +201,8 @@ admS.addEventListener('click', (e) => {
 admA.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t || !player || !player.alive) return;
+  player.cheated = true; // before the action: a swallow it makes must not count for the album or the missions
   ACTIONS[+t.dataset.i][1](player);
-  player.cheated = true;
   if (blobs.some((b) => !b.alive)) blobs = blobs.filter((b) => b.alive);
   render();
   t.animate && t.animate([{ transform: 'scale(.94)' }, { transform: 'scale(1)' }], 160);

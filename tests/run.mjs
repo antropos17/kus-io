@@ -5285,7 +5285,13 @@ const PLUGADS = `window.__plug = { ad: 'reward', buy: 'ok', past: [], calls: [],
     purchaseStoreProduct: async (o) => {
       __plug.calls.push('buy:' + o.product.identifier);
       if (__plug.buy !== 'ok') throw { code: __plug.buy, message: 'x' };
-      return { productIdentifier: o.product.identifier, transaction: { transactionIdentifier: 'tx-' + o.product.identifier } };
+      // as on a phone: the result names the store's order id, its customer info RevenueCat's own id for the same purchase
+      const at = '2026-12-15T10:00:00.000Z', when = __plug.noInfo ? null : [
+        { productIdentifier: o.product.identifier, transactionIdentifier: 'rc-old', purchaseDate: '2026-11-01T10:00:00Z' },
+        { productIdentifier: o.product.identifier, transactionIdentifier: 'rc-' + o.product.identifier, purchaseDate: '2026-12-15T10:00:01Z' },
+      ];
+      return { productIdentifier: o.product.identifier, transaction: { transactionIdentifier: 'tx-' + o.product.identifier, purchaseDate: at },
+        customerInfo: when && { nonSubscriptionTransactions: when } };
     },
     addCustomerInfoUpdateListener: async (f) => { __plug.cb = f; return 'cb1'; },
     getCustomerInfo: async () => ({ customerInfo: { nonSubscriptionTransactions: __plug.past } }),
@@ -5320,6 +5326,7 @@ test('native: the RevenueCat bridge lists prices, buys, says cancel and pending,
     const b = k.nativeBridge(window.Capacitor), out = {};
     out.list = JSON.stringify(await b.products(['sugar_s', 'sugar_m']));
     out.ok = JSON.stringify(await b.buy('sugar_s'));
+    __plug.noInfo = true; out.bare = (await b.buy('sugar_s')).tx; __plug.noInfo = false;
     __plug.buy = '1'; out.cancel = (await b.buy('sugar_m')).status;
     __plug.buy = '20'; out.pending = (await b.buy('sugar_m')).status;
     __plug.buy = '5'; out.err = (await b.buy('sugar_m')).status;
@@ -5333,10 +5340,20 @@ test('native: the RevenueCat bridge lists prices, buys, says cancel and pending,
     k.setSugar(0);
     const c1 = k.credit('sugar_l', 'old-1'), c2 = k.credit('sugar_l', 'old-1');
     out.credit = [c1, c2, k.sugar === k.PACKS.find((p) => p.id === 'sugar_l').sugar].join();
+    // a pack bought now and listed again by the next customer-info update pays once
+    const bought = await b.buy('sugar_m');
+    k.setSugar(0);
+    const p1 = k.credit('sugar_m', bought.tx);
+    let p2 = false;
+    __plug.cb({ nonSubscriptionTransactions: [{ productIdentifier: 'sugar_m', transactionIdentifier: 'rc-sugar_m', purchaseDate: '2026-12-15T10:00:01Z' }] });
+    for (const q of got.slice(-1)) p2 = k.credit(q.id, q.tx);
+    out.once = [p1, p2, k.sugar === k.PACKS.find((p) => p.id === 'sugar_m').sugar].join();
     out.calls = __plug.calls.filter((c) => !/consent|form|init|prep/.test(c)).join(' ');
     return out; })()`);
   assert(o.list === '[{"id":"sugar_s","price":"$7"},{"id":"sugar_m","price":"$7"}]', `prices: ${o.list}`);
-  assert(o.ok === '{"status":"ok","tx":"tx-sugar_s"}', `a purchase: ${o.ok}`);
+  assert(o.ok === '{"status":"ok","tx":"rc-sugar_s"}', `a purchase hands back RevenueCat's id of the new purchase: ${o.ok}`);
+  assert(o.bare === 'tx-sugar_s', `without customer info the store's id: ${o.bare}`);
+  assert(o.once === 'true,false,true', `bought, then listed by onPurchase: paid once: ${o.once}`);
   assert(o.cancel === 'cancel' && o.pending === 'pending' && o.err === 'error', `statuses: ${JSON.stringify(o)}`);
   assert(o.got === 'sugar_l:old-1 sugar_m:late-2', `past and later purchases reach onPurchase: ${o.got}`);
   assert(o.credit === 'true,false,true', `credited once: ${o.credit}`);
@@ -6024,6 +6041,64 @@ test('polish: E puts out the tongue; WASD and the arrows steer eight ways and st
   assert(kbOff, 'a mouse move hands control back to the mouse: ' + JSON.stringify(o));
   assert(g.errors.length === 0, g.errors.join(' | '));
   await g.close();
+});
+
+test('polish: candies blink; the tongue takes sprinkles but not crumbs still in the air', async () => {
+  const g = await open();
+  const o = await g.page.evaluate(`(() => { ${QUIET}
+    k.step(30);
+    const finite = k.blobs.every((b) => Number.isFinite(b.blinkT));
+    let blinked = 0;
+    for (let i = 0; i < 480; i++) { k.step(1); if (P.blink > 0) blinked++; }
+    // the tongue: a row of sprinkles and, on the same spots, crumbs high in the air
+    k.input.dodge = true;
+    k.step(1);
+    const T = P.tongue, c = Math.cos(T.ang), s = Math.sin(T.ang), ox = T.tx - c * T.len, oy = T.ty - s * T.len;
+    const put = [];
+    for (let d = T.len + 30; d < T.max - 10; d += 8) {
+      const x = ox + c * d, y = oy + s * d;
+      put.push({ x, y, m: 0.5, r: 3, pal: P.pal });
+      put.push({ kind: 1, x, y, vx: 0, vy: 0, m: 0.5, r: 3, h: 1e5, vh: 0, b: 0, rot: 0, pal: P.pal, delay: 0, age: 0, owner: null });
+    }
+    for (const f of put) k.food.push(f);
+    k.step(40);
+    const left = (kind) => put.filter((f) => !!f.kind === kind && k.food.includes(f)).length;
+    return { finite, blinked, sprinkles: put.length / 2, sprinklesLeft: left(false), crumbsLeft: left(true) };
+  })()`);
+  assert(o.finite, 'every candy has a blink timer: ' + JSON.stringify(o));
+  assert(o.blinked > 0, 'the player blinks within 8 s: ' + JSON.stringify(o));
+  assert(o.sprinklesLeft < o.sprinkles, 'the tongue takes sprinkles on its way: ' + JSON.stringify(o));
+  assert(o.crumbsLeft === o.sprinkles, 'crumbs still in the air stay: ' + JSON.stringify(o));
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+});
+
+test('polish: the sound button answers a tap or click on the menu, and the album covers it', async () => {
+  for (const [w, h, touch] of [
+    [360, 640, true],
+    [1280, 800, false],
+  ]) {
+    const g = await open({ width: w, height: h, touch, play: false, returning: true });
+    const hit = () =>
+      g.page.evaluate(() => {
+        const m = document.getElementById('mute'),
+          r = m.getBoundingClientRect(),
+          e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!e && (e === m || m.contains(e));
+      });
+    const menu = await hit();
+    if (touch) await g.page.tap('#mute');
+    else await g.page.click('#mute');
+    const muted = await g.page.evaluate(() => document.getElementById('mute').classList.contains('muted'));
+    await g.page.evaluate(() => document.getElementById('albumBtn').click());
+    await g.page.waitForTimeout(200);
+    const album = await hit();
+    const o = { w, h, menu, muted, album };
+    assert(menu && muted, 'the menu lets the sound button be pressed: ' + JSON.stringify(o));
+    assert(!album, 'the album covers the sound button: ' + JSON.stringify(o));
+    assert(g.errors.length === 0, g.errors.join(' | '));
+    await g.close();
+  }
 });
 
 test('polish: a bite rumbles the pad in pad mode; the app hands haptics to its bridge', async () => {
