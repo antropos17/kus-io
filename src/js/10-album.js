@@ -75,12 +75,11 @@ else {
 const need = (s) => NEED[s.tier];
 const hasSticker = (s) => (album.c[s.id] || 0) >= need(s) || albumOld.includes(s.id);
 const albumCount = () => STICKERS.filter(hasSticker).length;
-const rowOf = (rid) => ALBUM_ROWS.find((r) => r[0] === rid);
 const rowMissing = (rid) => STICKERS.filter((s) => s.row === rid && !hasSticker(s));
 
 function albumEat(B) {
   // the player has swallowed B whole
-  if (!runActive || !player || player.cheated) return;
+  if (!runActive || !player || player.cheated || run.cheated) return;
   const s = STICKERS.find((x) => x.take(B));
   if (!s) return;
   const had = hasSticker(s);

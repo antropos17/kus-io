@@ -35,6 +35,7 @@ function shopBank() {
 }
 function renderAd() {
   const left = adsLeft();
+  adBtn.classList.toggle('hidden', !NATIVE || !NATIVE.ad); // a bridge with packs but no ads shows no ad button
   adBtn.disabled = adBusy || !left;
   adBtn.textContent = adBusy ? t('ad.wait') : left ? t('ad.btn', AD_SUGAR, left, AD_DAY) : t('ad.none');
 }

@@ -82,11 +82,15 @@ const tick = new Float32Array(15).fill(1 / 60),
 let tickI = 0,
   fp = 1 / 60,
   liteLod = -1,
+  capAt = 0, // «Не больше 60 кадров»: the time the next frame is due
   drawnAt = -1e9; // when the canvas was last drawn
 function frame(now) {
-  // «Не больше 60 кадров»: on a faster display (120 Hz, 144 Hz) the ticks that come too soon are skipped whole. Movement goes
-  // by dt, so the game plays the same; the phone does half the work
-  if (SET.cap && now - last < 1000 / 60 - 4) return requestAnimationFrame(frame);
+  // «Не больше 60 кадров»: on a faster display (90, 120, 144 Hz) the ticks that come before the next 1/60 s slot are skipped whole,
+  // so 60 frames a second come out on average at any rate. Movement goes by dt, so the game plays the same; the phone does less work
+  if (SET.cap) {
+    if (now < capAt - 2) return requestAnimationFrame(frame);
+    capAt = Math.max(capAt + 1000 / 60, now);
+  }
   const raw = (now - last) / 1000;
   last = now;
   if (!paused) adapt(raw); // a pause says nothing about the cost of a frame of play
@@ -125,7 +129,7 @@ function frame(now) {
   drawnAt = now;
   render();
   const wk = performance.now() - w0;
-  workAcc += wk;
+  if (!paused) workAcc += wk; // a pause's redraws would inflate the next window of play that adapt() measures
   if (SET.fps) {
     // frames a second, the worst gap between two frames, our own work per frame, detail level
     fpsN++;
@@ -378,7 +382,6 @@ window.__kus = {
   rollMissions,
   renderMissions,
   misReward,
-  die: runDeath,
   cont,
   CONT,
   contShow,
@@ -433,9 +436,6 @@ window.__kus = {
   },
   set chosenTray(v) {
     setTray(v);
-  },
-  get parts() {
-    return parts;
   },
   renderPick,
   get own() {
@@ -530,7 +530,6 @@ window.__kus = {
   setTimeLeft(v) {
     timeLeft = v;
   },
-  stick,
   get touch() {
     return touchMode;
   },

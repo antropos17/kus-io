@@ -67,7 +67,7 @@ function rollMissions() {
   }
 }
 function mission(type, n, absolute) {
-  if (!runActive || !player || player.cheated) return;
+  if (!runActive || !player || player.cheated || run.cheated) return;
   if (!absolute && SUGAR[type]) earn(n * SUGAR[type] * (type === 'bites' ? Math.min(player.combo || 1, 5) : 1)); // a streak sweetens every bite
   for (const m of M.act) {
     if (m.type !== type || m.got >= m.need) continue;
@@ -238,8 +238,7 @@ function startGame() {
   if (state === 'won') return secondShift(); // the win screen's main button carries on
   if (state === 'play' || (state === 'dead' && overEl.classList.contains('hidden'))) return;
   Sfx.init();
-  const typed = (nick.value || '').trim().slice(0, 14),
-    name = typed || t('defName');
+  const typed = (nick.value || '').trim().slice(0, 14);
   save.set('kus.name', typed); // the default is never saved: it follows the language
   save.set('kus.color', String(chosen));
   save.set('kus.hat', chosenHat);
@@ -472,7 +471,8 @@ function updateCamera(dt) {
   if (calm) flashT = 0;
 }
 
-let hudT = 0,
+let topAt = 0, // game time of the last HUD refresh, for the «lead the board» mission
+  hudT = 0,
   lastDashPct = -1,
   lastDodgePct = -1,
   lastLb = '',
@@ -544,9 +544,10 @@ function updateHUD(dt) {
   leader = list.length > 1 ? list[0] : null;
   if (player && player.alive && state === 'play') {
     if (leader === player) {
-      mission('top', 0.25);
+      mission('top', clamp(time - topAt, 0, 0.25)); // the time that passed: a HUD refreshed early (pause, a tap on the board) adds no more
       if (was !== player) addFeed(t('feed.leader'), 5200);
     }
+    topAt = time;
     const view = (Math.max(W, H) / cam.z) * 0.5; // explain each new thing the first time it comes into view
     const hint = (key, html) => {
       if (seen[key]) return;

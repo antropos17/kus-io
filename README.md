@@ -49,10 +49,16 @@ Special rivals:
 
 **PC**
 
-- Mouse: where the mouth looks.
+- Mouse: where the mouth looks. WASD or the arrows steer too; a mouse move hands control back.
 - Space or left click: a dash with a stronger bite, «Кусь» (bite).
-- Shift or right click: the sticky tongue, «Язык» (tongue), pulls prey to the mouth.
-- Esc or P: pause. M: sound on and off.
+- E, Shift or right click: the sticky tongue, «Язык» (tongue), pulls prey to the mouth.
+- Esc or P: pause. M: sound on and off. F11 or Alt+Enter: full screen.
+- A window that loses focus (Alt+Tab, an overlay) pauses the run.
+
+**Gamepad**
+
+- Left stick: move. A or RT: bite (hold to keep biting). B or LT: the tongue. Start: pause. Select: sound.
+- On the screens the d-pad or the stick moves between buttons, A presses, B goes back, LB/RB step through a row.
 
 **Phone**
 
@@ -72,7 +78,7 @@ There are three difficulties: «Лёгкая» (easy), «Обычная» (norma
 Between runs:
 
 - Sugar is earned for bites and for eating in a run without cheats. At the end of a run you pick one of three candies with a sugar bonus inside.
-- Sugar buys hats, patterns, eyes, a trail behind your candy and the tray you play on, in the menu. Everything is earned by playing; the whole wardrobe is meant to last about 30 hours of play (the prices are not measured against that yet).
+- Sugar buys hats, patterns, eyes, a trail behind your candy and the tray you play on, in the menu. The whole wardrobe lasts about 30 hours of play and the first purchase comes within about 15 minutes (measured with the autopilot, see [docs/sugar.md](docs/sugar.md)). On the web everything is earned by playing; the phone app also has a sugar shop in the menu (sugar packs, and up to three rewarded ads a day), and nothing is ever sold or shown in a run.
 - Missions pay sugar, more with every round of missions.
 - After you pick a chest candy you can pay sugar to shuffle and pick once more.
 - The album: swallow a candy whole and its sticker is yours. Thirty named candies in six rows, some much rarer than others; a full row pays sugar once.
@@ -86,6 +92,7 @@ Between runs:
 - Sound: most effects are short recorded takes made with [earshot](https://github.com/Leonxlnx/earshot) and embedded in the page as data, so there are still no separate audio files. The stretchy strand, and any take that fails to decode, is synthesized with the Web Audio API.
 - The graphics tune themselves: when frames start to drop, the game lowers the detail and then the resolution, and raises them again when there is room.
 - Movement does not depend on the frame rate, and the system "reduce motion" setting turns off flashes and camera kicks.
+- The Android app is the same page in a [Capacitor](https://capacitorjs.com) shell (`android/`): saves are copied to the app's own storage, «Назад» works like the gamepad's B, and the sugar shop talks to AdMob and RevenueCat.
 
 ## Development
 
@@ -93,25 +100,34 @@ You need Node.js and an installed Chrome.
 
 ```
 npm install
-npm run build   # build index.html from src/
-npm test        # build, then run the tests in headless Chrome
-npm run check   # fail if index.html does not match src/
-npm run og      # rebuild og.png, the link preview picture
-npm run shots   # rebuild the screenshots in docs/media/
-npm run sfx     # re-embed the sound takes listed in tools/sfx.json (needs ffmpeg and the earshot takes on disk)
+npm run build    # build index.html from src/
+npm test         # build, then run the tests in headless Chrome
+npm run check    # fail if index.html does not match src/
+npm run lint     # the checks the single-block build needs (a shadowed t(), names used before they exist)
+npm run format   # prettier over src/js, tools and tests
+npm run og       # rebuild og.png and og-en.png, the link preview pictures
+npm run shots    # rebuild the screenshots in docs/media/
+npm run icons    # rebuild the store, Android and page icons and splashes from tools/art/
+npm run android  # build, copy the page to www/ and sync the Android project (then open android/ in Android Studio)
+npm run fonts    # re-embed the fonts from Google Fonts (needs the network)
+npm run sfx      # re-embed the sound takes listed in tools/sfx.json (needs ffmpeg and the earshot takes on disk)
+npm run splash -- <video.mp4> <sound.wav>   # re-embed the studio splash (needs ffmpeg)
 ```
 
 `index.html` in the root is generated from `src/` and committed together with the sources, because GitHub Pages serves it. Edit `src/`, then run `npm run build`.
 
-`npm test` runs the test suite (about 180 tests) through `playwright-core`: startup on PC and phone, the phone buttons staying inside the screen, the bite rules, the first-visit menu, sugar and the shop, the candy of the day and its challenge links, the stages and the trophy card, the streak, the runaway wrapper and the cream-pill HUD, the bots, settings, every sound effect, and three simulated minutes of the autopilot on ragged frames. The tests do not see the picture or hear the sound, and the game has not been tested automatically on a real iPhone.
+`npm test` runs the test suite (about 170 tests) through `playwright-core`: startup on PC and phone, the phone buttons staying inside the screen, the bite rules, the first-visit menu, sugar and the shop, the candy of the day and its challenge links, the stages and the trophy card, the streak, the runaway wrapper and the cream-pill HUD, the bots, settings, every sound effect, and three simulated minutes of the autopilot on ragged frames. The tests do not see the picture or hear the sound, and the game has not been tested automatically on a real iPhone.
 
 How the code is organised, and the rules it keeps, are in the [contributor notes](CLAUDE.md).
 
 ## Not there yet
 
 - Multiplayer. All rivals are bots; playing against people would need a server.
+- The iOS app and the Steam build: the page already knows both (`PLATFORM`), but neither wrapper is in the repository yet.
 - A Telegram Mini App.
 
 ## License
 
 [MIT](LICENSE). The code, the art drawn by it and the screenshots are free to use, change and share.
+
+Except: the embedded fonts, Nunito and Rubik Bubbles, are under the SIL Open Font License 1.1 (their texts are in the game, in «Об игре»), and the Dopaminica studio splash and name are not covered by the MIT licence.

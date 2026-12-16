@@ -232,6 +232,8 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #pause h2.dead{margin-bottom:10px}
 #resume{margin-top:16px}
 #mute{position:fixed;right:14px;bottom:162px;z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:var(--cream);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.4);padding:0}
+body:not(.playing) #mute{z-index:6} /* over the menu (.ov is 5), whose card keeps clear of it */
+#album,#shop,#cont,#adm,#over{z-index:7} /* the other windows reach the corner on a phone and cover it, as the pause card does */
 #mute svg{width:22px;height:22px}
 #mute .off,#mute.muted .on{display:none}
 #mute.muted .off{display:inline}
