@@ -3501,6 +3501,83 @@ test('sakuga bite: the hit grows with the streak, juice, stains from ×2, fallin
   await e.close();
 });
 
+test('music: a run plays its tune; «Без музыки», the sound button and a hidden page silence it; the choice is kept; the mood follows the game', async () => {
+  const g = await open({ returning: true });
+  const sleep = (ms) => g.page.waitForTimeout(ms);
+  const st = () =>
+    g.page.evaluate(() => {
+      const T = window.__kus.Tune;
+      return {
+        notes: T.notes,
+        mood: T.mood,
+        want: T.want,
+        gain: T.bus ? T.bus.gain.value : -1,
+        running: !!window.__kus.Sfx.ac && window.__kus.Sfx.ac.state === 'running',
+      };
+    });
+  await sleep(2500);
+  const a = await st();
+  assert(a.running && a.mood === 'run' && a.notes > 10 && a.gain > 0.05, `a run's tune: ${JSON.stringify(a)}`);
+  // «Без музыки»: the level glides down and no notes are made
+  await g.page.evaluate(() => document.querySelector('#musSeg [data-v="0"]').click());
+  await sleep(1500);
+  const b0 = await st();
+  await sleep(1000);
+  const b1 = await st();
+  assert(b1.gain < 0.01 && b1.notes === b0.notes, `off: ${JSON.stringify(b0)} → ${JSON.stringify(b1)}`);
+  const saved = await g.page.evaluate(() => JSON.parse(localStorage.getItem('kus.set')).music);
+  assert(saved === false, `kus.set.music is ${saved}`);
+  // on again, then the sound button silences it too
+  await g.page.evaluate(() => document.querySelector('#musSeg [data-v="1"]').click());
+  await sleep(1500);
+  const c = await st();
+  assert(c.gain > 0.05, `on again: ${JSON.stringify(c)}`);
+  await g.page.evaluate(() => {
+    window.__kus.Sfx.on = false;
+  });
+  await sleep(1500);
+  const d0 = await st();
+  await sleep(800);
+  const d1 = await st();
+  assert(d1.gain < 0.01 && d1.notes === d0.notes, `muted: ${JSON.stringify(d1)}`);
+  await g.page.evaluate(() => {
+    window.__kus.Sfx.on = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  });
+  await sleep(1500);
+  const hid = await st();
+  await g.page.evaluate(() => {
+    delete document.hidden;
+  });
+  assert(hid.gain < 0.01, `a hidden page: ${JSON.stringify(hid)}`);
+  // the menu's mood after the bar line, the boss's while a boss is on the field
+  await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.die();
+    k.toMenu();
+  });
+  await sleep(3500);
+  const e = await st();
+  const boss = await g.page.evaluate(() => {
+    const k = window.__kus;
+    k.setMode('free');
+    k.startGame();
+    const B = k.blobs.find((b) => b !== k.player);
+    B.boss = {};
+    const m = k.tuneMood();
+    B.boss = null;
+    return m;
+  });
+  assert(e.mood === 'menu' && e.want === 'menu' && boss === 'boss', `menu mood ${JSON.stringify(e)}, boss ${boss}`);
+  assert(g.errors.length === 0, g.errors.join(' | '));
+  await g.close();
+  // a saved «off» is read at boot, and the settings show it
+  const h = await open({ play: false, returning: true, init: `localStorage.setItem('kus.set', JSON.stringify({ music: false }))` });
+  const off = await h.page.evaluate(() => document.querySelector('#musSeg [data-v="0"]').getAttribute('aria-pressed'));
+  assert(off === 'true', `a saved «off» shows as ${off}`);
+  await h.close();
+});
+
 test('sound: every effect plays without throwing', async () => {
   const g = await open();
   const r = await g.page.evaluate(async () => {

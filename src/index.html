@@ -98,6 +98,9 @@ document.getElementById('nojs').style.display = 'none';
       <section class="sec later" id="secSet"><button class="sh" type="button" aria-expanded="false" aria-controls="secSetB"><span class="sk" data-t="sec.set">Настройки</span><span class="sv" id="sumSet"></span></button><div class="sb" id="secSetB"><!-- the language row stays here, never on the pause card: switching reloads the page -->
     <div class="grp lng" data-t="set.lang">Язык</div>
     <div class="seg2 lng" id="langSeg"><button type="button" data-v="ru" lang="ru">Русский</button><button type="button" data-v="en" lang="en">English</button></div>
+    <!-- the music row stays here too: the pause card has no row to spare on a short phone, and the sound button silences everything -->
+    <div class="grp" data-t="set.music">Музыка</div>
+    <div class="seg2" id="musSeg" role="group" aria-label="Музыка" data-ta="set.music"><button type="button" data-v="1" data-t="set.mus1">Играет</button><button type="button" data-v="0" data-t="set.mus0">Без музыки</button></div>
     <div id="rstBox"><!-- menu only, after the shared settings (setHome puts them above it) -->
     <button id="resetBtn" class="btn2" type="button" data-t="set.reset">Сбросить прогресс</button>
     <p id="rstNote" class="rst hidden" data-t="set.resetNote">Сахар, гардероб, альбом, задания и рекорды удалятся. Язык и настройки останутся.</p>
@@ -107,6 +110,7 @@ document.getElementById('nojs').style.display = 'none';
       <li><span data-th="about.game"><b>КУСЬ.io</b> © 2026 Antropos7, код игры под лицензией MIT</span></li>
       <li><span data-th="about.fonts"><b>Шрифты</b> Nunito и Rubik Bubbles: SIL Open Font License 1.1</span></li>
       <li><span data-th="about.sfx"><b>Звуки</b> сделаны в earshot (MIT)</span></li>
+      <li><span data-th="about.music"><b>Музыка</b> играется самой игрой, без записей</span></li>
     </ul>
     <button id="licBtn" class="btn2" type="button" aria-expanded="false" aria-controls="licText" data-t="about.lic">Тексты лицензий</button>
     <pre id="licText" class="lic hidden" tabindex="0"></pre>

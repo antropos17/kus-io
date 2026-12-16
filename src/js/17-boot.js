@@ -170,6 +170,7 @@ function start() {
   if (st.gfx === 'low' || st.gfx === 'high') SET.gfx = st.gfx;
   SET.fps = st.fps === true;
   SET.cap = st.cap === true;
+  SET.music = st.music !== false; // on unless turned off
   if ([0.85, 1, 1.18].includes(st.bs)) SET.bs = st.bs;
   const dv = save.str('kus.diff');
   if (DIFFS[dv]) diff = dv;
@@ -248,6 +249,9 @@ window.__kus = {
   EN_NAMES,
   nameOf,
   Sfx,
+  Tune,
+  TUNE,
+  tuneMood,
   SFX_DATA,
   botStat, // what the smarter bots of hard and extreme have done (09-bots)
   get packs() {
