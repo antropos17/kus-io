@@ -479,6 +479,7 @@ body.touch.lefty #dash.low:after{right:auto;left:calc(100% + 12px)}
 #chestAgain{margin-top:8px;padding:8px;font-size:14px}
 #chestOdds{margin:4px 0 0;font:700 12px/1.25 var(--font);color:#7a5a49;text-align:center}
 #near{margin-top:6px}
+#best.new span{padding:2px 10px;border-radius:99px;-webkit-box-decoration-break:clone;box-decoration-break:clone;background:var(--lemon);color:var(--ink);box-shadow:0 2px 0 #d9a91f}
 @media (max-height:760px){#over .card.rr #near{display:none}#over .card.rr #chestMore{display:flex;gap:8px;align-items:center;margin-top:6px}#over .card.paid #chestAgain{flex:0 0 46%;margin:0;padding:7px 4px;font-size:13px}#chestOdds{flex:1 1 0;min-width:0;margin:0;font-size:11px;text-align:left}#over .card.paid.stk #near,#over .card.paid.chal #stk{display:none}#over .card.paid.chal #near{display:none}#over .card.paid #overMis{display:none}#over .card.paid .stats div{padding:8px 12px}#over .card.paid .best{margin-top:6px}#over .card.paid.rr.stk:not(.trophy) .tag{display:none}}
 #near:empty{display:none}
 @media (max-height:760px) and (max-width:700px){#over .card.paid .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#over .card.paid .stats div{padding:7px 8px}#over .card.paid .stats b{font-size:20px}#over .card.paid .stats span{font-size:11px;line-height:1.15}} /* short phones held upright: the four tiles in one row make room for the level's row */
@@ -7646,6 +7647,14 @@ function showOver() {
         : best > prevBest
           ? t('best.recNew', best)
           : t('rec', best);
+  // a new record of the free run or of 3 minutes is a gold pill (the candy of the day's line also carries its streak)
+  if (!run.cheated && !daily && !won && (t3 ? best3 > prevBest3 : best > prevBest)) {
+    const pill = document.createElement('span'); // an inline pill: it colours the line without making it taller
+    pill.textContent = bestEl.textContent;
+    bestEl.textContent = '';
+    bestEl.appendChild(pill);
+    bestEl.classList.add('new');
+  } else bestEl.classList.remove('new');
   if (won && !run.cheated)
     bestEl.textContent = won.lap
       ? t('best.lap', mmss(clearRec.best))
@@ -7827,7 +7836,11 @@ function updateHUD(dt) {
   if (player && player.alive && state === 'play') {
     if (leader === player) {
       mission('top', 0.25);
-      if (was !== player) addFeed(t('feed.leader'), 5200);
+      if (was !== player) {
+        addFeed(t('feed.leader'), 5200);
+        Sfx.ding(6); // the top of the table: the bell's highest note and a tap in the hand
+        haptic(15);
+      }
     }
     const view = (Math.max(W, H) / cam.z) * 0.5; // explain each new thing the first time it comes into view
     const hint = (key, html) => {
@@ -8218,7 +8231,7 @@ function renderFx() {
 const LVL = {
   base: 100, // experience from level 1 to 2
   step: 40, // each next level wants this much more
-  sugar: [20, 5], // a level-up to level L pays sugar[0] + sugar[1] * L; a new rank pays it twice
+  sugar: [100, 15], // a level-up to level L pays sugar[0] + sugar[1] * L, about a minute of play; a new rank pays it twice
   ranks: [1, 4, 8, 12, 17, 23, 30, 40, 55], // the first level of each rank (rank.0 … rank.8 in STR)
   delay: 450, // ms after the end card shows before the bar starts to fill
 };

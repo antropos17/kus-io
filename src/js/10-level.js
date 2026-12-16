@@ -6,7 +6,7 @@
 const LVL = {
   base: 100, // experience from level 1 to 2
   step: 40, // each next level wants this much more
-  sugar: [20, 5], // a level-up to level L pays sugar[0] + sugar[1] * L; a new rank pays it twice
+  sugar: [100, 15], // a level-up to level L pays sugar[0] + sugar[1] * L, about a minute of play; a new rank pays it twice
   ranks: [1, 4, 8, 12, 17, 23, 30, 40, 55], // the first level of each rank (rank.0 … rank.8 in STR)
   delay: 450, // ms after the end card shows before the bar starts to fill
 };

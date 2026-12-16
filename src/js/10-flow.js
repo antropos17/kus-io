@@ -366,6 +366,14 @@ function showOver() {
         : best > prevBest
           ? t('best.recNew', best)
           : t('rec', best);
+  // a new record of the free run or of 3 minutes is a gold pill (the candy of the day's line also carries its streak)
+  if (!run.cheated && !daily && !won && (t3 ? best3 > prevBest3 : best > prevBest)) {
+    const pill = document.createElement('span'); // an inline pill: it colours the line without making it taller
+    pill.textContent = bestEl.textContent;
+    bestEl.textContent = '';
+    bestEl.appendChild(pill);
+    bestEl.classList.add('new');
+  } else bestEl.classList.remove('new');
   if (won && !run.cheated)
     bestEl.textContent = won.lap
       ? t('best.lap', mmss(clearRec.best))
@@ -547,7 +555,11 @@ function updateHUD(dt) {
   if (player && player.alive && state === 'play') {
     if (leader === player) {
       mission('top', 0.25);
-      if (was !== player) addFeed(t('feed.leader'), 5200);
+      if (was !== player) {
+        addFeed(t('feed.leader'), 5200);
+        Sfx.ding(6); // the top of the table: the bell's highest note and a tap in the hand
+        haptic(15);
+      }
     }
     const view = (Math.max(W, H) / cam.z) * 0.5; // explain each new thing the first time it comes into view
     const hint = (key, html) => {
