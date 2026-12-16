@@ -249,7 +249,8 @@ function clearAsk() {
 function pickClick(slot, id) {
   const was = ask,
     name = itemName(slot, id);
-  let redo = false;
+  let redo = false,
+    bought = false;
   if (!owns(slot, id)) {
     const price = priceOf(slot, id);
     if (sugar < price) {
@@ -260,6 +261,7 @@ function pickClick(slot, id) {
       renderBank(t('shop.ask', name, price));
     } else {
       buyItem(slot, id);
+      bought = true;
       ask = null;
       choose(slot, id);
       Sfx.init();
@@ -282,6 +284,7 @@ function pickClick(slot, id) {
   }
   const el = boxOf(slot).querySelector(`[data-id="${id}"]`);
   if (el) el.focus();
+  if (el && bought && !calm) el.classList.add('bought'); // the new thing pops out of its row with a ring of sprinkles
 }
 for (const slot of ['hat', 'skin', 'eyes', 'trail', 'tray'])
   if (boxOf(slot))
